@@ -123,6 +123,17 @@ Last for each config. A failed one adds the count `errors`.
 > [!WARNING]
 > The `args` and the output of a command can hold a URL query. Keep tokens out of them.
 
+#### `event.source` {#event-source}
+
+An event in the process that sent it also has `source`, the object it was made from. JSON and copies leave it out, since it can hold local paths and secrets.
+
+| Event              | `event.source`                                 |
+| ------------------ | ---------------------------------------------- |
+| `kubb:run:start`   | The `Config`.                                  |
+| `kubb:diagnostic`  | The diagnostic, with its `cause`.              |
+| `kubb:action:done` | The finished command, with its output.         |
+| `kubb:run:done`    | `{ config, diagnostics }`, with every problem. |
+
 ### `createRun` {#create-run}
 
 Make the run yourself to set its id, or to send your own events between those of the build:

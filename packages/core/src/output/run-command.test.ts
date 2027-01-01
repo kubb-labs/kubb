@@ -3,13 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { KubbEvent } from '../run/events.ts'
-import { createRun, getEventSource } from '../run/create-run.ts'
+import { createRun, type RunEvent } from '../run/create-run.ts'
 import { type CommandResult, runCommand, type RunCommandOptions } from './run-command.ts'
 
 const node = process.execPath
 
-async function execute(options: Omit<RunCommandOptions, 'run'>): Promise<{ result: CommandResult; events: Array<KubbEvent> }> {
+async function execute(options: Omit<RunCommandOptions, 'run'>): Promise<{ result: CommandResult; events: Array<RunEvent> }> {
   const run = createRun()
   const result = await runCommand({ run, ...options })
   run.close()
@@ -17,7 +16,7 @@ async function execute(options: Omit<RunCommandOptions, 'run'>): Promise<{ resul
   return { result, events: await Array.fromAsync(run.events) }
 }
 
-function isOutput(event: KubbEvent): event is KubbEvent & { type: 'kubb:action:output' } {
+function isOutput(event: RunEvent): event is RunEvent & { type: 'kubb:action:output' } {
   return event.type === 'kubb:action:output'
 }
 
@@ -58,7 +57,7 @@ describe('runCommand', () => {
         .toSorted(),
     ).toStrictEqual(['boom', 'out'])
     expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
-    expect(end?.type === 'kubb:action:done' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
+    expect(end?.type === 'kubb:action:done' && end.source).toMatchObject({ command: node, success: false, stderr: 'boom' })
     const lines = events.filter(isOutput).map(({ data }) => data.line)
     expect(lines.toSorted()).toStrictEqual(['boom', 'out'])
   })

@@ -5,8 +5,7 @@ import { createDiagnosticError } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import type { DiagnosticFormatOptions } from './format-diagnostic.ts'
-import type { KubbEvent } from '../run/events.ts'
-import { createRun, getEventSource } from '../run/create-run.ts'
+import { createRun, type RunEvent } from '../run/create-run.ts'
 
 declare global {
   namespace Kubb {
@@ -324,7 +323,7 @@ describe('Diagnostics.scope / Diagnostics.report', () => {
 })
 
 describe('Diagnostics.emit', () => {
-  async function emitted(...values: Array<unknown>): Promise<Array<KubbEvent>> {
+  async function emitted(...values: Array<unknown>): Promise<Array<RunEvent>> {
     const run = createRun()
     for (const value of values) Diagnostics.emit(run, value)
     run.close()
@@ -340,7 +339,7 @@ describe('Diagnostics.emit', () => {
 
     expect(event).toMatchObject({ type: 'kubb:diagnostic' })
     expect(event?.data).toStrictEqual(unknown)
-    expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toBe(diagnostic)
+    expect(event?.type === 'kubb:diagnostic' && event.source).toBe(diagnostic)
   })
 
   it.each([
@@ -358,6 +357,6 @@ describe('Diagnostics.emit', () => {
     const [event] = await emitted(thrown)
 
     expect(event?.data).toStrictEqual({ code: 'KUBB_UNKNOWN', severity: 'error', ...data })
-    expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toMatchObject({ cause: thrown instanceof Error ? thrown : wrapped })
+    expect(event?.type === 'kubb:diagnostic' && event.source).toMatchObject({ cause: thrown instanceof Error ? thrown : wrapped })
   })
 })

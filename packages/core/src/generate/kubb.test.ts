@@ -11,8 +11,8 @@ import { defineExtension } from '../extension/extension.ts'
 import type { Config, UserConfig } from '../config/config.ts'
 import type { Adapter } from '../extension/adapter.ts'
 import type { Filter, Plugin } from '../extension/plugin.ts'
-import type { KubbEvent, KubbEventPayloads, KubbEventType } from '../run/events.ts'
-import { createRun, getEventSource } from '../run/create-run.ts'
+import type { KubbEventPayloads, KubbEventType } from '../run/events.ts'
+import { createRun, type RunEvent } from '../run/create-run.ts'
 import { runOutputPasses } from '../output/run-output-passes.ts'
 
 // The real passes still run, and a test can stand in for them or check that the build skipped them.
@@ -87,16 +87,16 @@ function makeSchemas(count: number, prefix = 'Schema'): Array<SchemaNode> {
   return Array.from({ length: count }, (_, i) => ast.factory.createSchema({ name: `${prefix}${i}`, type: 'string' }))
 }
 
-type EventOf<TType extends KubbEventType> = KubbEvent & { type: TType; data: KubbEventPayloads[TType] }
+type EventOf<TType extends KubbEventType> = RunEvent & { type: TType; data: KubbEventPayloads[TType] }
 
-function ofType<TType extends KubbEventType>({ events, type }: { events: Array<KubbEvent>; type: TType }): Array<EventOf<TType>> {
+function ofType<TType extends KubbEventType>({ events, type }: { events: Array<RunEvent>; type: TType }): Array<EventOf<TType>> {
   return events.filter((event): event is EventOf<TType> => event.type === type)
 }
 
 /**
  * Builds one config and returns the result with the events it sent.
  */
-async function build(config: Config, options: GenerateOptions = {}): Promise<{ result: GenerateResult; events: Array<KubbEvent> }> {
+async function build(config: Config, options: GenerateOptions = {}): Promise<{ result: GenerateResult; events: Array<RunEvent> }> {
   const run = createRun()
   const result = await createKubb(config, { run }).generate({ throwOnError: false, ...options })
   run.close()
@@ -534,7 +534,7 @@ describe('Kubb#generate', () => {
       type: 'kubb:run:done',
       data: { duration: expect.any(Number), fileCount: 0, status: 'failed', errors: 1, warnings: 0 },
     })
-    expect(end?.type === 'kubb:run:done' && getEventSource(end)?.diagnostics).toStrictEqual(result.diagnostics)
+    expect(end?.type === 'kubb:run:done' && end.source?.diagnostics).toStrictEqual(result.diagnostics)
   })
 
   it('skips the output passes when output.write is false', async () => {
@@ -682,7 +682,7 @@ describe('createKubb events', () => {
   const twoPlugins = (overrides: Partial<Config> = {}) =>
     makeConfig({ root: '/', adapter: makeAdapter({ schemas: makeSchemas(2) }), plugins: [makeSchemaPlugin('types'), makeSchemaPlugin('zod')], ...overrides })
 
-  async function readAll(configs: Array<UserConfig>): Promise<Array<KubbEvent>> {
+  async function readAll(configs: Array<UserConfig>): Promise<Array<RunEvent>> {
     const kubb = createKubb(configs)
     const reading = Array.fromAsync(kubb.events)
     await Array.fromAsync(kubb.generate())

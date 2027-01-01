@@ -3,8 +3,8 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { defined, pluralize, read } from '@internals/utils'
 import { getInputPath } from '../../../diagnostics/spec-position.ts'
-import type { Adapter, Config, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '../../../index.ts'
-import { Diagnostics, eventName, getEventSource, getInputKind } from '../../../index.ts'
+import type { Adapter, Config, DiagnosticFormatOptions, FinishedCommand, ProblemDiagnostic, RunEvent } from '../../../index.ts'
+import { Diagnostics, eventName, getInputKind } from '../../../index.ts'
 import { logLevel as logLevelMap } from '../../generation/log-level.ts'
 import { locateInSpec } from './spec-frame.ts'
 import type { LoggerContext } from './logger-context.ts'
@@ -67,11 +67,11 @@ export class Printer {
     }
   }
 
-  async push(event: KubbEvent): Promise<void> {
+  async push(event: RunEvent): Promise<void> {
     if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data.message)
-    const problem = event.type === eventName.diagnostic && getEventSource(event)
+    const problem = event.type === eventName.diagnostic && event.source
     if (problem) await this.#report(problem)
-    const command = event.type === eventName.actionDone && getEventSource(event)
+    const command = event.type === eventName.actionDone && event.source
     if (command) this.#holdOutput(command)
   }
 

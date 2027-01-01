@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { memo, redactUrl, type ValueOf } from '@internals/utils'
 import { getInputPath } from '../../../diagnostics/spec-position.ts'
-import { type Config, type Diagnostic, eventName, getEventSource, type KubbEvent, type Run } from '../../../index.ts'
+import { type Config, type Diagnostic, eventName, type Run, type RunEvent } from '../../../index.ts'
 import { FileChangeTracker, type OutputChanges } from '../../generation/file-changes.ts'
 import { printSummary } from '../../summary/print-summary.ts'
 import { type GenerationResult, toGenerationResult, type Versions } from '../../generation/generation-result.ts'
@@ -76,7 +76,7 @@ class Summary {
   }
 
   /** Draws one event, and prints the summary of the config that a `kubb:run:done` ends. */
-  async push(event: KubbEvent): Promise<void> {
+  async push(event: RunEvent): Promise<void> {
     // A run of a Studio session is one line, which the session draws.
     const drawsRun = !this.ctx.session
     const ends = event.type === eventName.runDone
@@ -84,7 +84,7 @@ class Summary {
     await this.#printer.push(event)
     if (!drawsRun) return
 
-    if (event.type === eventName.runStart) await this.#start(getEventSource(event))
+    if (event.type === eventName.runStart) await this.#start(event.source)
     if (!ends) return
     await this.#end(toGenerationResult(event))
     // A step that never ended closes with the result, under the summary.
