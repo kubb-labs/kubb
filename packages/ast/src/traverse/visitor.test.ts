@@ -10,7 +10,7 @@ import type { InputNode } from '../nodes/input.ts'
 import type { OperationNode } from '../nodes/operation.ts'
 import type { ParameterNode } from '../nodes/parameter.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
-import { collect, findSchema, transform } from './visitor.ts'
+import { collect, find, transform } from './visitor.ts'
 
 /**
  * Builds a minimal sample AST with one `Pet` schema and one `getPetById` operation.
@@ -225,7 +225,7 @@ describe('response headers', () => {
   })
 })
 
-describe('findSchema', () => {
+describe('find', () => {
   const isString = (schema: SchemaNode) => schema.type === 'string'
 
   // Builds a named object whose properties are refs to the given targets, wired up after creation so cycles can form.
@@ -246,8 +246,8 @@ describe('findSchema', () => {
     const target = createSchema({ type: 'string', name: 'Name' })
     const node = createSchema({ type: 'ref', name: 'Name', schema: target })
 
-    expect(findSchema(node, { predicate: isString })).toBeUndefined()
-    expect(findSchema(node, { predicate: isString, follow: ['ref'] })).toBe(target)
+    expect(find(node, { predicate: isString })).toBeUndefined()
+    expect(find(node, { predicate: isString, follow: ['ref'] })).toBe(target)
   })
 
   it('ends on a self-referencing schema', () => {
@@ -255,8 +255,8 @@ describe('findSchema', () => {
     tree.link(tree.node)
     const cache = new WeakMap<SchemaNode, SchemaNode | null>()
 
-    expect(findSchema(tree.node, { predicate: isString, follow: ['ref'] })).toBeUndefined()
-    expect(findSchema(tree.node, { predicate: isString, follow: ['ref'], cache })).toBeUndefined()
+    expect(find(tree.node, { predicate: isString, follow: ['ref'] })).toBeUndefined()
+    expect(find(tree.node, { predicate: isString, follow: ['ref'], cache })).toBeUndefined()
     expect(cache.get(tree.node)).toBeNull()
   })
 
@@ -272,11 +272,11 @@ describe('findSchema', () => {
     const cache = new WeakMap<SchemaNode, SchemaNode | null>()
 
     for (const start of [a, b, c, d]) {
-      const uncached = findSchema(start.node, { predicate: isString, follow: ['ref'] })
+      const uncached = find(start.node, { predicate: isString, follow: ['ref'] })
       expect(uncached?.type).toBe('string')
-      expect(findSchema(start.node, { predicate: isString, follow: ['ref'], cache })).toBe(uncached)
+      expect(find(start.node, { predicate: isString, follow: ['ref'], cache })).toBe(uncached)
     }
-    expect(findSchema(b.node, { predicate: isString, follow: ['ref'], cache: new WeakMap() })).toMatchObject({ type: 'string' })
+    expect(find(b.node, { predicate: isString, follow: ['ref'], cache: new WeakMap() })).toMatchObject({ type: 'string' })
   })
 
   it('does not cache a no-match through a cycle that a sibling branch reaches again', () => {
@@ -294,9 +294,9 @@ describe('findSchema', () => {
     root.link(y.node, z.node, m.node)
     const cache = new WeakMap<SchemaNode, SchemaNode | null>()
 
-    expect(findSchema(root.node, { predicate: isString, follow: ['ref'], cache })).toMatchObject({ type: 'string' })
+    expect(find(root.node, { predicate: isString, follow: ['ref'], cache })).toMatchObject({ type: 'string' })
     expect(cache.get(w.node)).not.toBeNull()
-    expect(findSchema(w.node, { predicate: isString, follow: ['ref'], cache })).toMatchObject({ type: 'string' })
+    expect(find(w.node, { predicate: isString, follow: ['ref'], cache })).toMatchObject({ type: 'string' })
   })
 
   it('caches a no-match for a whole cycle once it is walked', () => {
@@ -306,7 +306,7 @@ describe('findSchema', () => {
     b.link(a.node)
     const cache = new WeakMap<SchemaNode, SchemaNode | null>()
 
-    expect(findSchema(a.node, { predicate: isString, follow: ['ref'], cache })).toBeUndefined()
+    expect(find(a.node, { predicate: isString, follow: ['ref'], cache })).toBeUndefined()
     expect(cache.get(a.node)).toBeNull()
     expect(cache.get(b.node)).toBeNull()
   })

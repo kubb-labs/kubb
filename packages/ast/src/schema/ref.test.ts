@@ -1,39 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { createSchema } from '../nodes/schema.ts'
-import { getName, getTarget, isBareRef, mergeSchema, refName } from './refs.ts'
+import { getName, getTarget, isAlias, mergeSchema } from './ref.ts'
 
-describe('refName', () => {
+describe('getName of a $ref', () => {
   it.each([
     { ref: '#/components/schemas/https%3A~1~1geojson.org~1schema~1Point.json', expected: 'https://geojson.org/schema/Point.json' },
     { ref: '#/components/schemas/100%', expected: '100%' },
   ])('decodes the last segment of $ref', ({ ref, expected }) => {
-    expect(refName(ref)).toBe(expected)
+    expect(getName(ref)).toBe(expected)
   })
 })
 
-describe('isBareRef', () => {
+describe('isAlias', () => {
   it('returns true for a ref without modifiers', () => {
-    expect(isBareRef(createSchema({ type: 'ref', ref: '#/components/schemas/Pet' }))).toBe(true)
+    expect(isAlias(createSchema({ type: 'ref', ref: '#/components/schemas/Pet' }))).toBe(true)
   })
 
   it('returns false for ref modifiers and metadata', () => {
-    expect(isBareRef(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', nullable: true }))).toBe(false)
-    expect(isBareRef(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', default: 'pet' }))).toBe(false)
-    expect(isBareRef(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', description: 'Pet' }))).toBe(false)
-    expect(isBareRef(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', examples: ['pet'] }))).toBe(false)
+    expect(isAlias(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', nullable: true }))).toBe(false)
+    expect(isAlias(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', default: 'pet' }))).toBe(false)
+    expect(isAlias(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', description: 'Pet' }))).toBe(false)
+    expect(isAlias(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', examples: ['pet'] }))).toBe(false)
   })
 
   it('checks modifiers inherited from the resolved schema', () => {
     const schema = createSchema({ type: 'object', optional: true })
     const ref = createSchema({ type: 'ref', ref: '#/components/schemas/Pet', schema })
 
-    expect(isBareRef(ref)).toBe(false)
+    expect(isAlias(ref)).toBe(false)
   })
 
   it('returns false when omit keys are present', () => {
     const ref = createSchema({ type: 'ref', ref: '#/components/schemas/Pet' })
 
-    expect(isBareRef(ref, ['id'])).toBe(false)
+    expect(isAlias(ref, ['id'])).toBe(false)
   })
 })
 

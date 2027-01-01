@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createProperty } from '../nodes/property.ts'
 import { createSchema } from '../nodes/schema.ts'
-import { applyMacros, type Macro } from './macro.ts'
+import { apply, type Macro } from './macro.ts'
 
-describe('applyMacros', () => {
+describe('apply', () => {
   it('orders pre before unmarked before post regardless of list order', () => {
     const order: Array<string> = []
     const track = (name: 'pre' | 'plain' | 'post', enforce?: 'pre' | 'post'): Macro => ({
@@ -15,7 +15,7 @@ describe('applyMacros', () => {
       },
     })
 
-    applyMacros(createSchema({ type: 'string' }), [track('post', 'post'), track('plain'), track('pre', 'pre')])
+    apply(createSchema({ type: 'string' }), [track('post', 'post'), track('plain'), track('pre', 'pre')])
 
     expect(order).toEqual(['pre', 'plain', 'post'])
   })
@@ -28,7 +28,7 @@ describe('applyMacros', () => {
       schema: (node) => ({ ...node, description: 'touched' }),
     }
 
-    expect(applyMacros(root, [macro])).toBe(root)
+    expect(apply(root, [macro])).toBe(root)
   })
 
   it('passes the visitor context as this and as the second argument', () => {
@@ -36,7 +36,7 @@ describe('applyMacros', () => {
     const root = createSchema({ type: 'object', properties: [createProperty({ name: 'id', schema: child })] })
     const seen: Array<boolean> = []
 
-    applyMacros(root, [
+    apply(root, [
       {
         name: 'context',
         schema(_node, context) {
@@ -53,7 +53,7 @@ describe('applyMacros', () => {
     const root = createSchema({ type: 'object', properties: [createProperty({ name: 'count', schema: createSchema({ type: 'integer' }) })] })
     const macro: Macro = { name: 'integer-to-string', schema: (node) => (node.type === 'integer' ? { ...node, type: 'string' } : undefined) }
 
-    const next = applyMacros(root, [macro])
+    const next = apply(root, [macro])
     const prop = 'properties' in next ? next.properties[0] : undefined
 
     expect(prop?.schema.type).toBe('string')

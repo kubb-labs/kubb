@@ -1,10 +1,10 @@
-import { nodeKinds, refTarget } from './node-kinds.ts'
+import { kinds, refTarget } from './node-kinds.ts'
 import type { BaseNode, DistributiveOmit } from './base.ts'
 import type { ExternalDocs } from './input.ts'
 import type { PropertyNode } from './property.ts'
 
 /**
- * Subset of {@link SchemaType} covering the primitives plus `object`, `array`, and `date`; `schemaTypes` documents each.
+ * Subset of {@link SchemaType} covering the primitives plus `object`, `array`, and `date`; `types` documents each.
  */
 export type PrimitiveSchemaType =
   | 'string'
@@ -573,7 +573,7 @@ export type FormatStringSchemaNode = SchemaNodeBase & {
 
 /**
  * Mapping from schema type literals to concrete schema node types.
- * Used by `narrowSchema`.
+ * Used by `narrow`.
  */
 export type SchemaNodeByType = {
   object: ObjectSchemaNode
@@ -687,16 +687,16 @@ export function createSchema(props: CreateSchemaInput): SchemaNode
 export function createSchema(props: CreateSchemaInput): SchemaNode {
   if (props.type === 'object') {
     const { properties = [], primitive = 'object', ...rest } = props
-    return { properties, primitive, ...rest, kind: nodeKinds.schema }
+    return { properties, primitive, ...rest, kind: kinds.schema }
   }
 
   if (props.type === 'ref') {
     const { schema, ...rest } = props
-    return { ...rest, ...(schema ? { [refTarget]: schema } : {}), kind: nodeKinds.schema }
+    return { ...rest, ...(schema ? { [refTarget]: schema } : {}), kind: kinds.schema }
   }
 
   const { primitive = TYPE_TO_PRIMITIVE[props.type], ...rest } = props
-  return { primitive, ...rest, kind: nodeKinds.schema }
+  return { primitive, ...rest, kind: kinds.schema }
 }
 
 /**
@@ -705,10 +705,10 @@ export function createSchema(props: CreateSchemaInput): SchemaNode {
  * @example
  * ```ts
  * const schema = createSchema({ type: 'string' })
- * const stringNode = narrowSchema(schema, 'string') // StringSchemaNode | undefined
+ * const stringNode = narrow(schema, 'string') // StringSchemaNode | undefined
  * ```
  */
-export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | undefined, type: T): SchemaNodeByType[T] | undefined {
+export function narrow<T extends SchemaNode['type']>(node: SchemaNode | undefined, type: T): SchemaNodeByType[T] | undefined {
   return node?.type === type ? (node as SchemaNodeByType[T]) : undefined
 }
 

@@ -1,9 +1,9 @@
 import type { SchemaType } from './schema.ts'
 
 /**
- * Node kind discriminators used by every AST node (for example `node.kind === nodeKinds.text`).
+ * Node kind discriminators used by every AST node (for example `node.kind === kinds.text`).
  */
-export const nodeKinds = {
+export const kinds = {
   input: 'Input',
   operation: 'Operation',
   operations: 'Operations',
@@ -33,9 +33,9 @@ export const refTarget: unique symbol = Symbol.for('kubb.ast.refTarget')
 /**
  * Schema type discriminators used by all AST schema nodes.
  *
- * Each value is a stable discriminator across the AST (for example `schema.type === schemaTypes.object`).
+ * Each value is a stable discriminator across the AST (for example `schema.type === types.object`).
  */
-export const schemaTypes = {
+export const types = {
   /**
    * Text value.
    */

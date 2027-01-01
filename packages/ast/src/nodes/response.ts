@@ -1,4 +1,4 @@
-import { nodeKinds } from './node-kinds.ts'
+import { kinds } from './node-kinds.ts'
 import type { BaseNode, Loose } from './base.ts'
 import { type ContentNode, createContent } from './content.ts'
 import type { InputServer } from './input.ts'
@@ -113,5 +113,5 @@ export function createResponse(props: ResponseInput): ResponseNode {
   const entries =
     content ?? (schema ? [createContent({ contentType: mediaType ?? 'application/json', schema, ...(keysToOmit?.length ? { keysToOmit } : {}) })] : undefined)
 
-  return { ...rest, content: entries, kind: nodeKinds.response }
+  return { ...rest, content: entries, kind: kinds.response }
 }

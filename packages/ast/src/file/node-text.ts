@@ -1,4 +1,4 @@
-import { nodeKinds } from '../nodes/node-kinds.ts'
+import { kinds } from '../nodes/node-kinds.ts'
 import type { NodeKind } from '../nodes/base.ts'
 import type { CodeNode } from '../nodes/code.ts'
 
@@ -21,7 +21,7 @@ function collectFields(node: CodeNode, collected: Array<string>): void {
 // One flat pass into `collected`: this runs over every code node during file assembly, so it builds no array per node.
 function collectText(nodes: Array<CodeNode>, collected: Array<string>): void {
   for (const node of nodes) {
-    if (node.kind === nodeKinds.break) continue
+    if (node.kind === kinds.break) continue
     collectFields(node, collected)
 
     if (!('nodes' in node) || !node.nodes?.length) continue
@@ -36,7 +36,7 @@ function collectText(nodes: Array<CodeNode>, collected: Array<string>): void {
  * Extracts all string content from a `CodeNode` tree recursively.
  * Collects the text fields and nested node content, to build the source string for import filtering.
  */
-export function getNodeText(nodes: Array<CodeNode> | undefined): string {
+export function getText(nodes: Array<CodeNode> | undefined): string {
   if (!nodes?.length) return ''
 
   const collected: Array<string> = []

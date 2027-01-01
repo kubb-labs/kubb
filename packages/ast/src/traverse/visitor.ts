@@ -1,4 +1,4 @@
-import { nodeKinds } from '../nodes/node-kinds.ts'
+import { kinds } from '../nodes/node-kinds.ts'
 import type { Node } from '../nodes/index.ts'
 import type { InputNode } from '../nodes/input.ts'
 import type { NodeKind } from '../nodes/base.ts'
@@ -8,7 +8,7 @@ import type { PropertyNode } from '../nodes/property.ts'
 import type { ResponseNode } from '../nodes/response.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
 import { getEmbeddedJson } from '../schema/embedded-json.ts'
-import { getTarget } from '../schema/refs.ts'
+import { getTarget } from '../schema/ref.ts'
 import { defined, isRecord } from '@internals/utils'
 
 /**
@@ -176,7 +176,7 @@ function isNode(value: unknown): value is Node {
 
 // A check no printer emits: a `contains` that any array meets (`min: 0`, no `max`), or `content` that is not JSON.
 function isNeverPrinted({ node, key }: { node: Node; key: string }): boolean {
-  if (node.kind !== nodeKinds.schema) return false
+  if (node.kind !== kinds.schema) return false
   if (key === 'contains' && (node.type === 'array' || node.type === 'tuple')) return node.contains?.min === 0 && node.contains.max === undefined
   if (key === 'content' && node.type === 'string') return !getEmbeddedJson(node)
   return false
@@ -227,7 +227,7 @@ function visitValue(value: unknown, seen: SeenChildren, visit: (child: Node) => 
  * With `checks: true`, a schema's {@link schemaCheckKeys} fields are walked too, except checks that cannot fail.
  */
 export function visitChildNodes(node: Node, visit: (child: Node) => boolean, { checks = false }: { checks?: boolean | undefined } = {}): boolean {
-  const withChecks = checks && node.kind === nodeKinds.schema
+  const withChecks = checks && node.kind === kinds.schema
   const keys = withChecks ? SCHEMA_CHECK_VISITOR_KEYS : VISITOR_KEYS[node.kind]
   if (!keys) return false
 
@@ -252,12 +252,12 @@ const notFound: FindResult = { found: undefined, low: Number.POSITIVE_INFINITY }
  *
  * @example
  * ```ts
- * const firstString = findSchema(operationNode, {
+ * const firstString = find(operationNode, {
  *   predicate: (schema) => schema.type === 'string',
  * })
  * ```
  */
-export function findSchema(
+export function find(
   node: Node,
   {
     predicate,
@@ -303,7 +303,7 @@ export function findSchema(
   }
 
   const walk = (current: Node): FindResult => {
-    if (current.kind !== nodeKinds.schema) return walkChildren(current, notFound)
+    if (current.kind !== kinds.schema) return walkChildren(current, notFound)
 
     const cached = cache?.get(current)
     if (cached === null) return notFound
@@ -440,7 +440,7 @@ function transformValue(value: unknown, transformOnce: (child: Node) => Node): u
  * (e.g. `additionalProperties: true`) intact.
  */
 function transformChildren(node: Node, pass: TransformPass): Node {
-  const keys = node.kind === nodeKinds.schema && !pass.recurse ? undefined : VISITOR_KEYS[node.kind]
+  const keys = node.kind === kinds.schema && !pass.recurse ? undefined : VISITOR_KEYS[node.kind]
   if (!keys) return node
 
   const record = node as unknown as Record<string, unknown>
@@ -494,7 +494,7 @@ function collectInto<T>(node: Node, parent: Node | undefined, pass: CollectPass<
   const v = applyVisitor(node, pass.visitor, parent) as T | null | undefined
   if (v != null) pass.result.push(v)
 
-  if (node.kind === nodeKinds.schema && !pass.recurse) return
+  if (node.kind === kinds.schema && !pass.recurse) return
   visitChildNodes(node, (child) => {
     collectInto<T>(child, node, pass)
     return false

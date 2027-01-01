@@ -1,4 +1,4 @@
-import { nodeKinds } from './node-kinds.ts'
+import { kinds } from './node-kinds.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 
 /**
@@ -237,7 +237,7 @@ export type CodeNode = ConstNode | TypeNode | FunctionNode | ArrowFunctionNode |
  * // export const pets: Pet[] = ... as const
  * ```
  */
-export const createConst = nodeFactory<ConstNode>(nodeKinds.const)
+export const createConst = nodeFactory<ConstNode>(kinds.const)
 
 /**
  * Creates a `TypeNode` representing a TypeScript `type` alias declaration.
@@ -248,7 +248,7 @@ export const createConst = nodeFactory<ConstNode>(nodeKinds.const)
  * // export type Pet = ...
  * ```
  */
-export const createType = nodeFactory<TypeNode>(nodeKinds.type)
+export const createType = nodeFactory<TypeNode>(kinds.type)
 
 /**
  * Creates a `FunctionNode` representing a TypeScript `function` declaration.
@@ -259,7 +259,7 @@ export const createType = nodeFactory<TypeNode>(nodeKinds.type)
  * // export async function fetchPet(): Promise<Pet> { ... }
  * ```
  */
-export const createFunction = nodeFactory<FunctionNode>(nodeKinds.function)
+export const createFunction = nodeFactory<FunctionNode>(kinds.function)
 
 /**
  * Creates an `ArrowFunctionNode` representing a TypeScript arrow function.
@@ -270,7 +270,7 @@ export const createFunction = nodeFactory<FunctionNode>(nodeKinds.function)
  * // export const double = (n: number) => ...
  * ```
  */
-export const createArrowFunction = nodeFactory<ArrowFunctionNode>(nodeKinds.arrowFunction)
+export const createArrowFunction = nodeFactory<ArrowFunctionNode>(kinds.arrowFunction)
 
 /**
  * Creates a {@link TextNode} representing a raw string fragment in the source output.
@@ -282,7 +282,7 @@ export const createArrowFunction = nodeFactory<ArrowFunctionNode>(nodeKinds.arro
  * ```
  */
 export function createText(value: string): TextNode {
-  return { kind: nodeKinds.text, value }
+  return { kind: kinds.text, value }
 }
 
 /**
@@ -295,5 +295,5 @@ export function createText(value: string): TextNode {
  * ```
  */
 export function createBreak(): BreakNode {
-  return { kind: nodeKinds.break }
+  return { kind: kinds.break }
 }

@@ -1,10 +1,10 @@
 import { defined, memo } from '@internals/utils'
-import { nodeKinds } from '../nodes/node-kinds.ts'
+import { kinds } from '../nodes/node-kinds.ts'
 import type { Node } from '../nodes/index.ts'
 import type { OperationNode } from '../nodes/operation.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
 import { collect, visitChildNodes } from './visitor.ts'
-import { resolveRefName } from '../schema/refs.ts'
+import { getName } from '../schema/ref.ts'
 
 type RefEntry = { name: string; hasPointer: boolean }
 
@@ -23,8 +23,8 @@ function collectRefEntries(node: SchemaNode, { checks }: { checks: boolean }): R
   return memo(checks ? checkRefEntries : refEntries, node, () => {
     const entries: Array<RefEntry> = []
     const walk = (current: Node): boolean => {
-      if (current.kind === nodeKinds.schema && current.type === 'ref') {
-        const name = resolveRefName(current)
+      if (current.kind === kinds.schema && current.type === 'ref') {
+        const name = getName(current)
         if (name) entries.push({ name, hasPointer: Boolean(current.ref) })
       }
       visitChildNodes(current, walk, { checks })
