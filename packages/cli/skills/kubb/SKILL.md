@@ -51,7 +51,7 @@ Kubb generates TypeScript code, such as types, clients, hooks, and schemas, from
 
 Fix each diagnostic with a `severity` of `error`: do what `help` says at `location`, and read `docsUrl` when that is not enough. Then run the command again.
 
-`setup`, `addition`, `update`, and `removal` have a `status` of `success`, `planned`, `canceled`, `warning`, or `failed`, and one entry in `outcomes` for each extension, with its own `status`, `message`, and `details`. `planned` means a dry run that changed nothing. Read `errors` when the status is `failed`.
+`setup`, `addition`, `update`, and `removal` have a `status` of `success`, `planned`, `canceled`, `warning`, or `failed`, and one entry in `outcomes` for each extension, with its own `status`, `message`, and `details`. `planned` means a dry run that changed nothing. An outcome with `canceled` was left out, such as a major version `kubb update --yes` skips. Read `errors` when the status is `failed`.
 
 ## When a command cannot run
 

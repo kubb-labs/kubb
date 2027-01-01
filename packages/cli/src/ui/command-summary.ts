@@ -32,8 +32,9 @@ export type Report = {
   result: (options: { dryRun: boolean }) => CommandResult
 }
 
-// The worst first: one failed extension makes the run failed.
-const STATUS_ORDER = ['failed', 'warning', 'canceled', 'planned', 'success'] as const satisfies ReadonlyArray<SummaryStatus>
+// The worst first: one failed extension makes the run failed. `canceled` is last, so a run that did some work and
+// left an extension out is not read as canceled.
+const STATUS_ORDER = ['failed', 'warning', 'planned', 'success', 'canceled'] as const satisfies ReadonlyArray<SummaryStatus>
 
 /**
  * Collects the outcomes of a command that prints its result as JSON. It captures the log from here on, so the

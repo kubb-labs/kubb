@@ -80,7 +80,7 @@ kubb <command> [options]
 
 | Field      | What it holds                                                                                    |
 | ---------- | ------------------------------------------------------------------------------------------------ |
-| `status`   | The worst status of the outcomes: `failed`, `warning`, `canceled`, `planned`, or `success`       |
+| `status`   | The worst status of the outcomes: `failed`, `warning`, `planned`, or `success`. `canceled` when every outcome is       |
 | `dryRun`   | Whether `--dry-run` was set. A dry run ends as `planned`                                         |
 | `outcomes` | One per extension, with its `id`, `package`, and `version`, and one for the run where it has one |
 | `warnings` | What the command warned of, such as an extension `update` skipped                                |

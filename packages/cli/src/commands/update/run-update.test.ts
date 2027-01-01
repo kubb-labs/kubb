@@ -116,6 +116,20 @@ describe('kubb update', () => {
     expect(output.join('\n')).toContain('Next: run kubb generate to regenerate with the new versions.')
   })
 
+  it('returns success with json when --yes installs the minors and leaves a major out', async () => {
+    const result = await run({ ids: [], dryRun: false, yes: true, json: true })
+
+    expect(install).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({
+      status: 'success',
+      outcomes: [
+        { id: 'acme/plugin-x', status: 'success' },
+        { id: 'acme/plugin-z', status: 'canceled' },
+        { status: 'success', message: 'Update complete' },
+      ],
+    })
+  })
+
   it('installs the runtime libraries a new version lists and the project lacks', async () => {
     const runtimeDependencies = { zod: '^4.0.0', 'left-pad': '^1.0.0' }
     stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies } })]) })
