@@ -15,7 +15,7 @@ export { resolverOperationParams } from './resolver/resolver-operation-params.ts
 export { resolverOperationResponse } from './resolver/resolver-operation-response.ts'
 export { mergeAdjacentObjectsLazy } from './adapter/merge-adjacent-objects.ts'
 export { childName, enumPropName } from './naming/schema-names.ts'
-export { Diagnostics } from './extension/diagnostics.ts'
+export { Diagnostics } from '@kubb/core'
 export { defineTemplate } from './extension/define-template.ts'
 export { code } from './printer/code.ts'
 export type { Code, CodeValue } from './printer/code.ts'

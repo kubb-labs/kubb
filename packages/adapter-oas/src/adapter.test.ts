@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { Diagnostics, createKubb } from '@kubb/core'
-import { ast, defineExtension, defineMacro, defineTemplate, type Diagnostic } from '@kubb/kit'
+import { createKubb } from '@kubb/core'
+import { ast, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
 

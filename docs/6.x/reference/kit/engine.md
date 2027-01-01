@@ -154,20 +154,15 @@ for await (const { success, kubb } of createKubb(configs).generate()) {
 | `Diagnostics.hasError`                 | `true` when any diagnostic has `severity: 'error'`                                         |
 | `Diagnostics.register`                 | Adds your own codes to `Diagnostics.code`, each with a `code`, `title`, `cause`, and `fix` |
 | `Diagnostics.isError`                  | `true` for a `Diagnostics.Error`, also one from another copy of Kubb                       |
+| `Diagnostics.from`                     | Turns a thrown value into a problem, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`     |
+| `Diagnostics.errors`                   | Returns the problems with `severity: 'error'`                                              |
+| `Diagnostics.isProblem`                | Narrows to the `problem` kind                                                              |
+| `Diagnostics.isPerformance`            | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds            |
+| `Diagnostics.count`                    | Counts errors, warnings, and infos                                                         |
+| `Diagnostics.explain`                  | Returns a code's `title`, `cause`, and `fix`, or `undefined` for an unregistered code      |
+| `Diagnostics.docsUrl`                  | Returns a code's kubb.dev URL                                                              |
 
 Type your own codes in `Kubb.DiagnosticRegistry`.
-
-A script that shows or counts problems imports `Diagnostics` from `@kubb/core`. Add that package to your dependencies, in the same version as `kubb`. It also has:
-
-| Member                      | Does                                                                                   |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| `Diagnostics.from`          | Turns a thrown value into a problem, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error` |
-| `Diagnostics.errors`        | Returns the problems with `severity: 'error'`                                          |
-| `Diagnostics.isProblem`     | Narrows to the `problem` kind                                                          |
-| `Diagnostics.isPerformance` | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds        |
-| `Diagnostics.count`         | Counts errors, warnings, and infos                                                     |
-| `Diagnostics.explain`       | Returns a code's `title`, `cause`, and `fix`, or `undefined` for an unregistered code  |
-| `Diagnostics.docsUrl`       | Returns a code's kubb.dev URL                                                          |
 
 A message is enough, and Kubb adds the name of the plugin. The optional `options` are `code`, `help`, `location`, and `cause`:
 
