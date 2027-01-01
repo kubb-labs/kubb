@@ -73,7 +73,6 @@ export const zodSchema = defineTemplate({
 | `ctx.meta`       | `InputMeta`                    | `title`, `version`, `baseURL`, `serverIndex`, `servers`, and the `auth` schemes            |
 | `ctx.schemas`    | `ReadonlyArray<SchemaNode>`    | Every schema in the spec, in adapter order                                                 |
 | `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec, in adapter order                                              |
-| `ctx.plugins`    | `ReadonlyArray<Plugin>`        | Every plugin of the build, in plugin order, with its resolved options                      |
 | `ctx.signal`     | `AbortSignal \| undefined`     | Stops generation at the next safe checkpoint                                               |
 
 - In an `'Operations'` template, `ctx.options` holds the plugin's options.
@@ -81,15 +80,15 @@ export const zodSchema = defineTemplate({
 
 Next to [`ctx.file`](#file), [`ctx.from`](#from), and [`ctx.memo`](#memo), the context has these helpers:
 
-| Helper                                    | Signature                                                  | Does                                                              |
-| ----------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| `ctx.getFile()`                           | `(path: string) => FileNode \| undefined`                  | Returns the file at `path` as the build holds it now              |
-| `ctx.getPlugin()`                         | `(name: string) => Plugin \| undefined`                    | Returns a plugin by name                                          |
-| `ctx.requirePlugin()`                     | `(name: string) => Plugin`                                 | Does the same, and throws if it is missing                        |
-| `ctx.getResolver()`                       | `(name: string) => Resolver`                               | Returns another plugin's resolver                                 |
-| `ctx.info()`, `ctx.warn()`, `ctx.error()` | `(message, options?: { code?, help?, location? }) => void` | Report a diagnostic for this plugin. Only `error` fails the build |
+| Helper                | Signature                                                  | Does                                                             |
+| --------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| `ctx.getFile()`       | `(path: string) => FileNode \| undefined`                  | Returns the file at `path` as the build holds it now             |
+| `ctx.getPlugin()`     | `(name: string) => Plugin \| undefined`                    | Returns a plugin by name                                         |
+| `ctx.requirePlugin()` | `(name: string) => Plugin`                                 | Does the same, and throws if it is missing                       |
+| `ctx.getResolver()`   | `(name: string) => Resolver`                               | Returns another plugin's resolver                                |
+| `ctx.warn()`          | `(message, options?: { code?, help?, location? }) => void` | Reports a warning for this plugin, which does not fail the build |
 
-`ctx.error()` also takes an `Error`, and keeps the code, help, and location of a `Diagnostics.Error`.
+To report a note or an error, call [`Diagnostics.info` or `Diagnostics.error`](/docs/6.x/reference/kit/engine#diagnostics). The plugin continues after both, and an error fails the build at the end. To stop the plugin right away, throw a `Diagnostics.Error`.
 
 ## `ctx.file` {#file}
 

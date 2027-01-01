@@ -112,7 +112,7 @@ const diagnosticCatalog = {
   pluginFailed: {
     code: 'KUBB_PLUGIN_FAILED',
     title: 'Plugin failed',
-    cause: 'A plugin threw while generating, or reported an error through `ctx.error`.',
+    cause: 'A plugin threw while generating.',
     fix: 'Check the plugin options and the node at `at:`. If it is a bug, report it with the stack at `report:`.',
   },
   adapterFailed: {
@@ -130,7 +130,7 @@ const diagnosticCatalog = {
   pluginInfo: {
     code: 'KUBB_PLUGIN_INFO',
     title: 'Plugin info',
-    cause: 'A plugin reported an informational message through `ctx.info`.',
+    cause: 'A plugin reported an informational message through `Diagnostics.info`.',
     fix: 'Informational only. No action is required.',
   },
   unsupportedFormat: {

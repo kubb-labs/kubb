@@ -246,8 +246,6 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   options: TFactory['options']
 }
 
-type Report = (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
-
 /**
  * The one context a plugin gets after `setup`: the second argument of a template's `render`, of `finalize`, and, without
  * `printer`, of the plugin's printer factory.
@@ -274,8 +272,6 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   getPlugin: <TName extends PluginName>(name: TName) => NormalizedPlugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
   requirePlugin: <TName extends PluginName>(name: TName) => NormalizedPlugin<ResolvePluginOptions<TName>>
-  /** Every plugin of the generation, in the order they run, each with its resolved options. */
-  plugins: ReadonlyArray<NormalizedPlugin>
   /**
    * The file at `path` as the generation holds it now, such as one an earlier plugin wrote.
    */
@@ -285,23 +281,12 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   /**
    * Report a warning. Collected as a `warning` diagnostic attributed to the current
    * plugin. It surfaces in the run summary but does not fail the generation. Pass `options` to set
-   * the `code`, the `help` text, or the source `location`.
+   * the `code`, the `help` text, or the source `location`. Throw to fail the generation.
    *
    * @example
    * `ctx.warn('Enum has no values', { help: 'Add values to the enum.', location: { kind: 'schema', pointer: '#/components/schemas/Status' } })`
    */
-  warn: Report
-  /**
-   * Report an error. Collected as an `error` diagnostic attributed to the current
-   * plugin, which fails the generation. A `Diagnostics.Error` keeps its own code, help, and location.
-   * Pass `options` to set them for a plain message or error.
-   */
-  error: (error: string | Error, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
-  /**
-   * Report an informational message. Collected as an `info` diagnostic attributed to
-   * the current plugin. Pass `options` to set the `code`, the `help` text, or the source `location`.
-   */
-  info: Report
+  warn: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /**
    * The configured adapter. It is `undefined` only in the `finalize` of a config without one, where `finalize` types it so. The walk only runs with an adapter.
    */

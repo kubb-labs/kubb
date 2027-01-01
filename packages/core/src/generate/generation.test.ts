@@ -222,45 +222,18 @@ describe('TemplateContext diagnostics', () => {
     return diagnostics
   }
 
-  // Only an error fails the build; every level is attributed to the plugin.
-  it.each<{ level: 'error' | 'info'; code: string; failsBuild: boolean }>([
-    { level: 'error', code: Diagnostics.code.pluginFailed, failsBuild: true },
-    { level: 'info', code: Diagnostics.code.pluginInfo, failsBuild: false },
-  ])('reports ctx.$level as a $code diagnostic attributed to the plugin', ({ level, code, failsBuild }) => {
-    const diagnostics = collect((ctx) => ctx[level]('boom'))
-
-    expect(diagnostics).toMatchObject([{ code, severity: level, message: 'boom', plugin: 'pluginA' }])
-    expect(Diagnostics.hasError(diagnostics)).toBe(failsBuild)
-  })
-
-  it('keeps the original Error as the cause when ctx.error is passed an Error', () => {
-    const cause = new Error('underlying')
-    const diagnostics = collect((ctx) => ctx.error(cause))
-
-    const [diagnostic] = diagnostics
-    expect(diagnostic && Diagnostics.isProblem(diagnostic) ? diagnostic.cause : undefined).toBe(cause)
-  })
-
   it('sends no event for a diagnostic it reports, since the build sends it once at the end', async () => {
-    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: (_files, ctx) => ctx.error('boom') }) }])
+    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: (_files, ctx) => ctx.warn('boom') }) }])
 
     expect(diagnostics).toMatchObject([{ message: 'boom' }, { kind: 'performance' }])
     expect(events.filter(({ type }) => type === 'kubb:diagnostic' || type === 'kubb:message')).toStrictEqual([])
-  })
-
-  it('lets a Diagnostics.Error passed to ctx.error keep its own code over the options', () => {
-    const error = new Diagnostics.Error({ code: Diagnostics.code.refNotFound, severity: 'error', message: 'missing', help: 'own help' })
-
-    expect(collect((ctx) => ctx.error(error, { code: Diagnostics.code.pluginFailed, help: 'other', location: { kind: 'config' } }))).toMatchObject([
-      { code: Diagnostics.code.refNotFound, help: 'own help', location: { kind: 'config' } },
-    ])
   })
 
   it('applies the help and location options to ctx.warn', () => {
     const location = { kind: 'schema', pointer: '#/components/schemas/Status' } as const
 
     expect(collect((ctx) => ctx.warn('Enum has no values', { help: 'Add values.', location }))).toMatchObject([
-      { code: Diagnostics.code.pluginWarning, severity: 'warning', message: 'Enum has no values', help: 'Add values.', location },
+      { code: Diagnostics.code.pluginWarning, severity: 'warning', message: 'Enum has no values', help: 'Add values.', location, plugin: 'pluginA' },
     ])
   })
 
@@ -505,7 +478,6 @@ describe('generation finalize', () => {
     expect(finalize).toHaveBeenCalledTimes(1)
     const ctx = finalize.mock.calls[0]?.[1] as TemplateContext
     expect(ctx.plugin.name).toBe('a')
-    expect(ctx.plugins.map((plugin) => plugin.name)).toStrictEqual(['a', 'b'])
     expect(ctx.adapter).toBeUndefined()
   })
 

@@ -2,7 +2,7 @@ import { emptyDir, isPathInside, nextTurn } from '@internals/utils'
 import { getInputPath } from '../diagnostics/spec-position.ts'
 import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics, reportAs } from '../diagnostics/diagnostics.ts'
-import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
+import type { Diagnostic } from '../diagnostics/diagnostics.ts'
 import type { KubbPluginSetupContext, NormalizedPlugin, TemplateContext } from '../extension/plugin.ts'
 import { type GenerationState, registerProvided, setResolver } from '../template/generation-state.ts'
 import { present, type ProvidedPart, toParts } from '../extension/plugin-setup.ts'
@@ -492,12 +492,6 @@ const toPercent = ({ completed, total }: { completed: number; total: number }) =
  * The template context of a plugin, shared by the walk and its `finalize`.
  */
 export function createTemplateContext(generation: Generation, plugin: NormalizedPlugin): TemplateContext {
-  // Collect into the active generation only. `generate` sends each collected diagnostic once after the generation, so an event
-  // here would show it twice.
-  const report = (diagnostic: Omit<ProblemDiagnostic, 'plugin'>): void => {
-    Diagnostics.report({ ...diagnostic, plugin: plugin.name })
-  }
-
   return toTemplateContext({
     generation,
     plugin,
@@ -508,9 +502,6 @@ export function createTemplateContext(generation: Generation, plugin: Normalized
         return getOutputDir(generation.config)
       },
       plugin,
-      get plugins(): Array<NormalizedPlugin> {
-        return [...generation.plugins.values()]
-      },
       getPlugin: (name: string) => generation.plugins.get(name),
       // Close over the owning plugin so a missing dependency error names who required it.
       requirePlugin: (name: string) => generation.requirePlugin(name, plugin.name),
@@ -530,18 +521,9 @@ export function createTemplateContext(generation: Generation, plugin: Normalized
         return generation.adapter as Adapter
       },
       warn(message, options) {
-        report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
-      },
-      error(error, options) {
-        if (Diagnostics.isError(error)) {
-          report({ ...options, ...error.diagnostic })
-          return
-        }
-        const cause = typeof error === 'string' ? undefined : error
-        report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
-      },
-      info(message, options) {
-        report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+        // Collect into the active generation only. `generate` sends each collected diagnostic once after the generation, so an
+        // event here would show it twice.
+        Diagnostics.report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options, plugin: plugin.name })
       },
     },
   })
