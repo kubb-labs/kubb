@@ -447,6 +447,7 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 | `text.dedent`                                                | Nothing. Kubb removes common leading whitespace when it prints a file                        |
 | `createRenamer`, `Renamer`, and `BoundedMap`                 | Your own code. A `Map` or `WeakMap` works with `memo`                                        |
 | `isExtensionManifest` and `manifestProblems` from `kubb/kit` | Nothing. `kubb add` and the registry check the manifest                                      |
+| `DiagnosticError` from `@kubb/core`                          | `Diagnostics.Error`, the same class                                                          |
 
 :::
 

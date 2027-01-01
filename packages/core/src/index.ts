@@ -1,5 +1,5 @@
 import './global.ts'
-export { DiagnosticError, Diagnostics } from './diagnostics/diagnostics.ts'
+export { Diagnostics } from './diagnostics/diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './diagnostics/format-diagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb } from './generate/kubb.ts'
