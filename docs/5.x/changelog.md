@@ -9,6 +9,20 @@ outline: 2
 
 # Changelog
 
+## v5.46.1 — Jan 1, 2027
+
+### @kubb/core
+
+#### Bug Fixes
+
+- `require('@kubb/core')` works again. Every `generate()` call from the CommonJS build reported `pretty_ms.default is not a function`. ([#5289](https://github.com/kubb-labs/kubb/pull/5289))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `run()` from `require('@kubb/cli')` works again. It threw an error in the CommonJS build. Loading either package with `import` was not affected. ([#5289](https://github.com/kubb-labs/kubb/pull/5289))
+
 ## v5.46.0 — Jan 1, 2027
 
 ### @kubb/kit
