@@ -78,7 +78,7 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/studio": "workspace:*",
     "gunshi": "^1.0.0",
-    "package-manager-detector": "^1.10.0",
+    "package-manager-detector": "^1.11.0",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0"
   },
