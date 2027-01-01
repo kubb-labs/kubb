@@ -1,5 +1,85 @@
 # Changelog
 
+## v5.45.8 — Jan 1, 2027
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- Deprecate the APIs that Kubb v6 removes. They keep working in v5, and [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations) lists what to use instead.
+  
+  - Bundler imports from `unplugin-kubb`, such as `unplugin-kubb/vite`. Import `kubb/vite` instead.
+  - `applyDefaults` from `unplugin-kubb`.
+  - `provides`, `ctx.plugins`, `ctx.error()`, and `ctx.info()` in a plugin.
+  - `createRenamer`, `Renamer`, `text.dedent`, `isExtensionManifest`, and `manifestProblems` from `kubb/kit`.
+  - `Jsx`, `JsxNode`, and `createJsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270), [`6f5cb84`](https://github.com/kubb-labs/kubb/commit/6f5cb8405699f6767220569911015d3d55321bcf))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Deprecate the APIs that Kubb v6 removes. They keep working in v5, and [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations) lists what to use instead.
+  
+  - Bundler imports from `unplugin-kubb`, such as `unplugin-kubb/vite`. Import `kubb/vite` instead.
+  - `applyDefaults` from `unplugin-kubb`.
+  - `provides`, `ctx.plugins`, `ctx.error()`, and `ctx.info()` in a plugin.
+  - `createRenamer`, `Renamer`, `text.dedent`, `isExtensionManifest`, and `manifestProblems` from `kubb/kit`.
+  - `Jsx`, `JsxNode`, and `createJsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270), [`6f5cb84`](https://github.com/kubb-labs/kubb/commit/6f5cb8405699f6767220569911015d3d55321bcf))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Deprecate the APIs that Kubb v6 removes. They keep working in v5, and [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations) lists what to use instead.
+  
+  - Bundler imports from `unplugin-kubb`, such as `unplugin-kubb/vite`. Import `kubb/vite` instead.
+  - `applyDefaults` from `unplugin-kubb`.
+  - `provides`, `ctx.plugins`, `ctx.error()`, and `ctx.info()` in a plugin.
+  - `createRenamer`, `Renamer`, `text.dedent`, `isExtensionManifest`, and `manifestProblems` from `kubb/kit`.
+  - `Jsx`, `JsxNode`, and `createJsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270), [`6f5cb84`](https://github.com/kubb-labs/kubb/commit/6f5cb8405699f6767220569911015d3d55321bcf))
+
+### @kubb/renderer-jsx
+
+#### Bug Fixes
+
+- Deprecate the APIs that Kubb v6 removes. They keep working in v5, and [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations) lists what to use instead.
+  
+  - Bundler imports from `unplugin-kubb`, such as `unplugin-kubb/vite`. Import `kubb/vite` instead.
+  - `applyDefaults` from `unplugin-kubb`.
+  - `provides`, `ctx.plugins`, `ctx.error()`, and `ctx.info()` in a plugin.
+  - `createRenamer`, `Renamer`, `text.dedent`, `isExtensionManifest`, and `manifestProblems` from `kubb/kit`.
+  - `Jsx`, `JsxNode`, and `createJsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270), [`6f5cb84`](https://github.com/kubb-labs/kubb/commit/6f5cb8405699f6767220569911015d3d55321bcf))
+
+### kubb
+
+#### Bug Fixes
+
+- Deprecate the APIs that Kubb v6 removes. They keep working in v5, and [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations) lists what to use instead.
+  
+  - Bundler imports from `unplugin-kubb`, such as `unplugin-kubb/vite`. Import `kubb/vite` instead.
+  - `applyDefaults` from `unplugin-kubb`.
+  - `provides`, `ctx.plugins`, `ctx.error()`, and `ctx.info()` in a plugin.
+  - `createRenamer`, `Renamer`, `text.dedent`, `isExtensionManifest`, and `manifestProblems` from `kubb/kit`.
+  - `Jsx`, `JsxNode`, and `createJsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270), [`6f5cb84`](https://github.com/kubb-labs/kubb/commit/6f5cb8405699f6767220569911015d3d55321bcf))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Deprecate the APIs that Kubb v6 removes. They keep working in v5, and [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations) lists what to use instead.
+  
+  - Bundler imports from `unplugin-kubb`, such as `unplugin-kubb/vite`. Import `kubb/vite` instead.
+  - `applyDefaults` from `unplugin-kubb`.
+  - `provides`, `ctx.plugins`, `ctx.error()`, and `ctx.info()` in a plugin.
+  - `createRenamer`, `Renamer`, `text.dedent`, `isExtensionManifest`, and `manifestProblems` from `kubb/kit`.
+  - `Jsx`, `JsxNode`, and `createJsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270), [`6f5cb84`](https://github.com/kubb-labs/kubb/commit/6f5cb8405699f6767220569911015d3d55321bcf))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.7 — Dec 30, 2026
 
 ### @kubb/adapter-oas

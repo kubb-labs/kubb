@@ -1,6 +1,6 @@
 {
   "name": "@kubb/renderer-jsx",
-  "version": "5.45.7",
+  "version": "5.45.8",
   "description": "JSX runtime and components (File, Function, Type, Const) for Kubb templates. An alternative for the ast.factory syntax.",
   "keywords": [
     "codegen",
