@@ -45,15 +45,15 @@ const importPatterns: Array<ImportPattern> = [
 /**
  * Only the last `no-restricted-imports` that matches a file applies, so each override carries every pattern for its files.
  */
-function restrictImports(files: Array<string>, patterns: Array<ImportPattern>) {
+function restrictImports(files: Array<string>, patterns: Array<ImportPattern>, excludeFiles: Array<string> = []) {
   const noTestHelpers: ImportPattern = {
     regex: String.raw`(^|/)(testing(\.ts|/.*)?|mocks(/.*)?|[^/]+\.(test|spec)\.[a-z]+)$`,
     message: 'Code that ships must not import test helpers (testing.ts, testing/, mocks/, *.test.*).',
   }
 
   return [
-    { files, rules: { 'no-restricted-imports': ['error', { patterns }] } },
-    { files, excludeFiles: testHelpers, rules: { 'no-restricted-imports': ['error', { patterns: [...patterns, noTestHelpers] }] } },
+    { files, excludeFiles, rules: { 'no-restricted-imports': ['error', { patterns }] } },
+    { files, excludeFiles: [...excludeFiles, ...testHelpers], rules: { 'no-restricted-imports': ['error', { patterns: [...patterns, noTestHelpers] }] } },
   ] as const
 }
 
@@ -203,6 +203,18 @@ export default defineConfig({
       },
     },
     ...layers.flat().flatMap((name) => restrictImports([`${directoryOf(name)}/**`], packagePatterns(name))),
+    // `internal/` holds the code that the CLI, Kubb Studio, and the bundler plugin share. It uses the engine, never the other way around.
+    ...restrictImports(
+      ['packages/core/src/**'],
+      [
+        ...packagePatterns('@kubb/core'),
+        {
+          regex: String.raw`^\.\.?/(.+/)?internal/`,
+          message: 'The engine in @kubb/core must not import from internal/, which holds the code of the CLI, Kubb Studio, and the bundler plugin.',
+        },
+      ],
+      ['packages/core/src/internal/**'],
+    ),
     // KUB-287: the steps that read a parsed document work on plain data, so a port can replace
     // the loader (upgrade and validate) alone.
     ...restrictImports(
