@@ -7,7 +7,7 @@ export { checkoutGitInput, type GitInputOptions } from './input/git-input.ts'
 export { getInputKind } from './input/input.ts'
 
 export { createRun, type Run, type RunEvent, type RunListener, type RunListenerPayloads, type RunOptions } from './run/create-run.ts'
-export { eventName, isLossy, registerEventNames } from './run/events.ts'
+export { eventName, isLossy } from './run/events.ts'
 export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, KubbEventInput } from './run/events.ts'
 export { runCommand, type CommandResult, type FinishedCommand, type RunCommandOptions } from './output/run-command.ts'
 export { hasOutputPasses, runOutputPasses, type RunOutputPassesOptions } from './output/run-output-passes.ts'

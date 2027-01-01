@@ -4,11 +4,11 @@ import { styleText } from 'node:util'
 import { defaultStudioUrl, logLevel as logLevelMap } from '@kubb/core/internal'
 import { canUseTTY, createPlainWriter, exitCode, logBlock, logOutro, logTip } from '@kubb/core/internal/terminal'
 import { isCIEnvironment } from '@internals/utils'
-import { Diagnostics, eventName } from '@kubb/core'
+import { Diagnostics } from '@kubb/core'
 import { connectRunner } from '../runner/connect-runner.ts'
 import { InvalidRunnerTokenError } from '../socket/runner-errors.ts'
 import { PairingCanceledError } from '../pairing/pairing.ts'
-import type { RunnerConnection, RunnerEvent } from '../socket/runner-events.ts'
+import { type RunnerConnection, type RunnerEvent, studioEventName } from '../socket/runner-events.ts'
 import { startTokenRefresher, type TokenRefresher } from '../pairing/token-refresher.ts'
 import '../socket/studio-diagnostics.ts'
 import { CredentialStore, type Credentials } from './credentials.ts'
@@ -164,8 +164,8 @@ async function serveOnce({ connection, log }: { connection: ProjectConnection; l
   const { options, context, signal, configPath } = connection
   const onEvent = async (event: RunnerEvent) => {
     await log.push(event)
-    if (event.type === eventName.studioConnected) await onConnected(connection)
-    if (event.type === eventName.studioDisconnected && event.data.retryDelayMs !== undefined) await context.onState?.('reconnecting')
+    if (event.type === studioEventName.connected) await onConnected(connection)
+    if (event.type === studioEventName.disconnected && event.data.retryDelayMs !== undefined) await context.onState?.('reconnecting')
   }
   const runner = connectRunner({
     token: () => connection.credentials.token,

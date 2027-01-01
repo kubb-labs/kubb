@@ -15,6 +15,7 @@ import {
   type StudioConnectedContext,
   type StudioEventPayloads,
   type TokenRefresher,
+  studioEventName,
 } from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
@@ -160,10 +161,10 @@ class Runner {
   #logEvent(event: RunnerEvent): void {
     const runnerSlug = this.#runnerSlug
 
-    if (event.type === eventName.studioConnected) this.#logConnected(event.data)
-    if (event.type === eventName.studioDisconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
-    if (event.type === eventName.studioMessage) this.#logMessage(event.data)
-    if (event.type === eventName.studioRequestDone) {
+    if (event.type === studioEventName.connected) this.#logConnected(event.data)
+    if (event.type === studioEventName.disconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
+    if (event.type === studioEventName.message) this.#logMessage(event.data)
+    if (event.type === studioEventName.requestDone) {
       const { request, message } = event.data
       logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, message: redactUrls(message) })
     }

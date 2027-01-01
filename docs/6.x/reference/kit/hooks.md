@@ -241,8 +241,8 @@ A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it
 Only its `kubb:diagnostic`, without a `kubb:run:start` or `kubb:run:done`. This is a config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config).
 :::
 
-:::accordion-item{label="How does a package add its own event names?"}
-It adds them with `registerEventNames()`, and types them in `Kubb.EventNameRegistry`. `@kubb/studio` adds `eventName.studioConnected` and three more this way.
+:::accordion-item{label="Where are the names of the Studio events?"}
+In `studioEventName` of `@kubb/studio`, such as `studioEventName.connected`. `eventName` holds only the events of a build.
 :::
 
 ::

@@ -3,9 +3,7 @@ import { clock, installSummary, type LoggerContext, type Spinner, type Summary, 
 import { formatMs, pluralize } from '@internals/utils'
 import { eventName, type KubbEvent, type Run } from '@kubb/core'
 import { RunnerCloseCode } from '../protocol.ts'
-// Loading it adds the names of the Studio events to `eventName`.
-import '../socket/runner-events.ts'
-import type { RunnerEvent, StudioEvent } from '../socket/runner-events.ts'
+import { type RunnerEvent, type StudioEvent, studioEventName } from '../socket/runner-events.ts'
 import { toFlag } from './commands/args.ts'
 
 /** One line of a Studio session's run log: the time, the request, who sent it, and how it ended. */
@@ -61,13 +59,13 @@ export class SessionLog {
 
   #pushStudio(event: StudioEvent): void {
     // A Studio request can install a plugin, so the next run reads the versions again.
-    if (event.type === eventName.studioRequestDone) this.#summary.forgetVersions()
-    if (event.type === eventName.studioMessage) this.#message(event.data)
-    if (event.type === eventName.studioDisconnected) this.#disconnected(event.data)
+    if (event.type === studioEventName.requestDone) this.#summary.forgetVersions()
+    if (event.type === studioEventName.message) this.#message(event.data)
+    if (event.type === studioEventName.disconnected) this.#disconnected(event.data)
     if (this.#ctx.silent) return
 
-    if (event.type === eventName.studioConnected) this.#connected(event.data)
-    if (event.type === eventName.studioRequestDone) this.#printRun(event.data)
+    if (event.type === studioEventName.connected) this.#connected(event.data)
+    if (event.type === studioEventName.requestDone) this.#printRun(event.data)
   }
 
   // Reads an event of a generation, for the run line under it.

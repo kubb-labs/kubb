@@ -1,5 +1,4 @@
 import type { CoreDiagnosticCodes } from './diagnostics/diagnostic-catalog.ts'
-import type { RunEventNames } from './run/events.ts'
 
 declare global {
   namespace Kubb {
@@ -53,23 +52,5 @@ declare global {
      * ```
      */
     interface DiagnosticRegistry extends CoreDiagnosticCodes {}
-
-    /**
-     * Registry of the names in `eventName`. Another package augments it with the events it sends, and passes them to
-     * `registerEventNames`.
-     *
-     * @example
-     * ```ts
-     * // packages/studio/src/global.ts
-     * declare global {
-     *   namespace Kubb {
-     *     interface EventNameRegistry {
-     *       studioConnected: 'studio:connected'
-     *     }
-     *   }
-     * }
-     * ```
-     */
-    interface EventNameRegistry extends RunEventNames {}
   }
 }

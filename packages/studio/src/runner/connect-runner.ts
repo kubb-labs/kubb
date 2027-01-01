@@ -3,12 +3,11 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { settled } from '@internals/utils'
-import { eventName } from '@kubb/core'
 import { RpcSession } from 'capnweb'
 import { version as kubbVersion } from '../../package.json'
 import { IncompatibleRunnerError, InvalidRunnerTokenError } from '../socket/runner-errors.ts'
 import { SOCKET_PATH, RunnerCloseCode, type RunnerConnectInfo } from '../protocol.ts'
-import { type RunnerConnection, RunnerEvents } from '../socket/runner-events.ts'
+import { type RunnerConnection, RunnerEvents, studioEventName } from '../socket/runner-events.ts'
 import { createWebSocketRpc, type OpenRpc, type Session } from '../socket/rpc.ts'
 import { defaultStudioUrl, secureUrl } from '@kubb/core/internal'
 import { Runner } from './runner.ts'
@@ -79,7 +78,7 @@ async function runSession({
     clearTimeout(timer)
     // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
     session.closeIfFailed = undefined
-    events.emit(eventName.studioConnected, { url: studioUrl, runner: identity, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
+    events.emit(studioEventName.connected, { url: studioUrl, runner: identity, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
     if (!session.closed) timer = setTimeout(() => void heartbeat(), heartbeatInterval)
   }
   const whenConnected = async (): Promise<void> => {
@@ -107,7 +106,7 @@ async function endSession({ session, events }: { session: Session; events: Runne
   session.connected.reject(new Error('The socket closed before Studio called connect()'))
   if (session.active) {
     session.active.abort()
-    events.emit(eventName.studioMessage, { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' })
+    events.emit(studioEventName.message, { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' })
   }
   await session.active?.settled
   session.install?.abort()
@@ -156,7 +155,7 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
     const retryDelayMs = final ? undefined : Math.round(Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay))
-    events.emit(eventName.studioDisconnected, { code, reason, retryDelayMs })
+    events.emit(studioEventName.disconnected, { code, reason, retryDelayMs })
     assertAccepted({ code, reason, studioUrl })
     if (retryDelayMs === undefined) return
 
@@ -197,7 +196,7 @@ export function runConnection({ options, openRpc }: Omit<ConnectionOptions, 'eve
  * ```ts
  * const runner = connectRunner({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', signal })
  * for await (const event of runner.events) {
- *   if (event.type === eventName.studioConnected) console.log(`Connected as ${event.data.runner.slug}`)
+ *   if (event.type === studioEventName.connected) console.log(`Connected as ${event.data.runner.slug}`)
  * }
  * await runner.closed
  * ```
