@@ -120,6 +120,40 @@ describe('resolve', () => {
 })
 
 describe('Diagnostics in a plugin', () => {
+  // `setup`, a template and `finalize` each run in their own step, and a plain throw has to end up as a coded problem in all of them.
+  // A template adds the schema to the message of an uncoded error, as in `While generating schema "Pet": plain`.
+  it.each(['setup', 'template', 'finalize'] as const)('turns whatever is thrown in %s into a problem of the plugin', async (step) => {
+    const thrown = [
+      { error: new Error('plain'), problem: { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: expect.stringMatching(/plain$/), plugin: 'a' } },
+      {
+        error: new TypeError('no property'),
+        problem: { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: expect.stringMatching(/no property$/), plugin: 'a' },
+      },
+      {
+        error: new Diagnostics.Error('coded', { code: Diagnostics.code.refNotFound }),
+        problem: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'coded', plugin: 'a' },
+      },
+    ]
+
+    for (const { error, problem } of thrown) {
+      function fail(at: typeof step): null {
+        if (at === step) throw error
+        return null
+      }
+      const { diagnostics } = await runPlugins([
+        {
+          meta: { name: 'a' },
+          setup: (): PluginParts => {
+            fail('setup')
+            return { templates: [{ kind: 'Schema', render: () => fail('template') }], finalize: () => void fail('finalize') }
+          },
+        },
+      ])
+
+      expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([problem])
+    }
+  })
+
   it('names the plugin in what its setup and finalize report, and keeps the details', async () => {
     const location = { kind: 'schema', pointer: '#/components/schemas/Status' } as const
     const { diagnostics } = await runPlugins([
