@@ -144,7 +144,7 @@ ast.ref.getName({ kind: 'Schema', type: 'ref', ref: '#/components/schemas/Pet' }
 Adding a node touches four files, and a fifth when the node has children or a visitor callback.
 
 1. Define the node type and its `createFoo` function in its own `src/nodes/*.ts` file. Add the kind to `kinds` in `src/nodes/node-kinds.ts`.
-2. Add the type to the `Node` union and re-export `createFoo` in `src/nodes/index.ts`, and export the type from `src/ast/index.ts`.
+2. Add the type to the `Node` union and re-export `createFoo` in `src/nodes/index.ts`, and export the type from `src/ast.ts`.
 3. When the node has children or a visitor callback, add it to `VISITOR_KEYS` and `VISITOR_KEY_BY_KIND` in `src/traverse/visitor.ts`.
 
 ## Supporting Kubb
