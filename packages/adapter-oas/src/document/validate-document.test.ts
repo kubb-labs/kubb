@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
+import type { Diagnostic } from '@kubb/kit'
+import { Diagnostics } from '@kubb/core'
 import type { Document } from './document.ts'
 import { validateDocument, validateDocumentInWorker } from './validate-document.ts'
 

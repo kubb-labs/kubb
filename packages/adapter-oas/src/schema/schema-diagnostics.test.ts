@@ -1,4 +1,5 @@
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
+import type { Diagnostic } from '@kubb/kit'
+import { Diagnostics } from '@kubb/core'
 import { formatMap, specialCasedFormats } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from '../adapter.ts'

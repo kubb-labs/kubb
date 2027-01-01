@@ -1,4 +1,5 @@
-import { ast, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { ast, type Diagnostic } from '@kubb/kit'
+import { Diagnostics } from '@kubb/core'
 import type { SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
