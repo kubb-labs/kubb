@@ -28,6 +28,7 @@ kubb <command> [options]
 | [`kubb remove [ids...]`](/docs/6.x/reference/commands/remove)       | Removes plugins and uninstalls them          |
 | [`kubb studio [action]`](/docs/6.x/reference/commands/studio)       | Connects the project to Kubb Studio          |
 | [`kubb telemetry [action]`](/docs/6.x/reference/commands/telemetry) | Shows, enables, or disables telemetry        |
+| [`kubb complete <shell>`](/docs/6.x/reference/commands/complete)    | Prints the shell completion script           |
 
 ## Global flags
 
@@ -40,16 +41,54 @@ kubb <command> [options]
 
 `--json` prints the result of a command as one JSON document on stdout, for a script or an AI coding agent.
 
-| Command                                                                | What `--json` prints                              |
-| ---------------------------------------------------------------------- | ------------------------------------------------- |
-| [`kubb generate`](/docs/6.x/reference/commands/generate#json-output)   | `generation`: the status, files, and diagnostics  |
-| [`kubb validate`](/docs/6.x/reference/commands/validate#json-output)   | `validation`: the status, adapters, and problems  |
-| [`kubb telemetry`](/docs/6.x/reference/commands/telemetry#json-output) | `telemetry`: the setting and what overrides it    |
-| [`kubb studio list`](/docs/6.x/reference/commands/studio)              | `projects`: the paired projects and their workers |
-| Any command with `--help`                                              | `help`: the command, its arguments, and its flags |
-| `kubb --version`                                                       | `version`                                         |
+| Command                                                                | What `--json` prints                                                              |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`kubb generate`](/docs/6.x/reference/commands/generate#json-output)   | `generation`: the status, files, and diagnostics                                  |
+| [`kubb validate`](/docs/6.x/reference/commands/validate#json-output)   | `validation`: the status, adapters, and problems                                  |
+| [`kubb telemetry`](/docs/6.x/reference/commands/telemetry#json-output) | `telemetry`: the setting and what overrides it                                    |
+| [`kubb studio list`](/docs/6.x/reference/commands/studio)              | `projects`: the paired projects and their workers                                 |
+| `kubb init`, `kubb add`, `kubb update`, `kubb remove`                  | [`setup`, `addition`, `update`, `removal`](#setup-json): the outcome of each step |
+| Any command with `--help`                                              | `help`: the command, its arguments, and its flags                                 |
+| `kubb --version`                                                       | `version`                                                                         |
 
 `kubb studio build` and `kubb studio push` print [their own JSON](/docs/6.x/reference/commands/studio#build-output), and their `--help` and `--version` stay text with `--json`.
+
+### Setup commands {#setup-json}
+
+`kubb init`, `kubb add`, `kubb update`, and `kubb remove` print the same shape, under `setup`, `addition`, `update`, or `removal`:
+
+```json [stdout]
+{
+  "addition": {
+    "status": "success",
+    "dryRun": false,
+    "outcomes": [
+      {
+        "id": "plugin-zod",
+        "package": "@kubb/plugin-zod",
+        "version": "5.14.4",
+        "status": "success",
+        "message": "Plugin ready",
+        "details": ["Packages  2 installed with pnpm", "+ pluginZod()", "Next     kubb generate"]
+      }
+    ],
+    "warnings": [],
+    "errors": []
+  }
+}
+```
+
+| Field      | What it holds                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| `status`   | The worst status of the outcomes: `failed`, `warning`, `canceled`, `planned`, or `success`       |
+| `dryRun`   | Whether `--dry-run` was set. A dry run ends as `planned`                                         |
+| `outcomes` | One per extension, with its `id`, `package`, and `version`, and one for the run where it has one |
+| `warnings` | What the command warned of, such as an extension `update` skipped                                |
+| `errors`   | What failed                                                                                      |
+
+- An outcome of `kubb update` also has `from`, the installed version.
+- A prompt would break the JSON, so `--json` needs `--yes` or `--dry-run`, and `kubb init` needs `--yes`. Without them the command answers `confirmation_required`.
+- `kubb add` and `kubb remove` need an id with `--json`.
 
 ### Errors {#json-errors}
 

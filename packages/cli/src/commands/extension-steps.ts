@@ -1,12 +1,13 @@
 import process from 'node:process'
+import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import type { ConfigEditOutcome } from '@kubb/core/internal'
 import { exitCode, exitCodeOf, isInteractiveRun, logError, logIntro } from '@kubb/core/internal/terminal'
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
-import { createSummary } from '../ui/command-summary.ts'
-import type { Summary } from '../ui/command-summary.ts'
+import { createReport, createSummary } from '../ui/command-summary.ts'
+import type { Report, Summary } from '../ui/command-summary.ts'
 import { groupedPicker } from '../ui/grouped-picker.ts'
 import {
   byShortId,
@@ -36,13 +37,23 @@ export type StepOptions = { entry: RegistryEntry; plannedSource: string | undefi
  * The registry ids in `ids`, each once. Throws before anything runs on an id that is not `owner/slug` or `slug`, and on
  * no ids when the run cannot show a picker.
  */
-export function toRegistryIds({ command, ids, yes }: { command: string; ids: Array<string>; yes: boolean }): Array<string> {
-  // No picker without a person to pick from it.
-  if (!ids.length && !isInteractiveRun({ yes })) {
+export function toRegistryIds({
+  command,
+  ids,
+  yes,
+  json = false,
+}: {
+  command: string
+  ids: Array<string>
+  yes: boolean
+  json?: boolean | undefined
+}): Array<string> {
+  // No picker without a person to pick from it, and none under `--json`, which owns stdout.
+  if (!ids.length && (json || !isInteractiveRun({ yes }))) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
-      message: 'Pass registry ids, such as plugin-zod, when using --yes, outside a terminal, or as an AI coding agent.',
+      message: 'Pass registry ids, such as plugin-zod, when using --yes or --json, outside a terminal, or as an AI coding agent.',
       help: `Run \`kubb ${command} plugin-zod --yes\`, or run \`kubb ${command}\` in a terminal to pick from a list.`,
     })
   }
@@ -90,6 +101,41 @@ export async function pickExtensions({
 }
 
 /**
+ * Starts a command: prints its intro, and gives the `summary` that closes it. With `json`, it prints nothing, and
+ * `report` collects what the command returns.
+ */
+export function startCommand({ command, yes, dryRun, json }: { command: string; yes: boolean; dryRun: boolean; json: boolean }): {
+  cwd: string
+  report: Report | undefined
+  summary: Summary
+} {
+  const report = json ? createReport() : undefined
+  const summary = report?.summary() ?? createSummary(process.hrtime())
+  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ` Kubb ${pascalCase(command)} `)) })
+
+  return { cwd: process.cwd(), report, summary }
+}
+
+/** The summary of one id: an outcome of its own in a run that prints JSON, and a block of its own after the first id otherwise. */
+function summaryOf({
+  id,
+  index,
+  entry,
+  summary,
+  report,
+}: {
+  id: string
+  index: number
+  entry: RegistryEntry | undefined
+  summary: Summary
+  report: Report | undefined
+}): Summary {
+  if (report) return report.summary({ id: toShortId(id), package: entry?.artifact.package, version: entry?.artifact.version })
+
+  return index > 0 ? createSummary(process.hrtime()) : summary
+}
+
+/**
  * Runs `step` for one id, in a block of its own after the first id. An id the registry does not list, or a step that
  * throws, fails only this id.
  */
@@ -100,6 +146,7 @@ async function runId({
   entries,
   plannedSource,
   summary,
+  report,
   step,
 }: {
   command: string
@@ -108,11 +155,12 @@ async function runId({
   entries: Array<RegistryEntry>
   plannedSource: string | undefined
   summary: Summary
+  report: Report | undefined
   step: (options: StepOptions) => Promise<StepResult>
 }): Promise<StepResult> {
   if (index > 0) logIntro({ title: toShortId(id) })
-  const idSummary = index > 0 ? createSummary(process.hrtime()) : summary
   const entry = entries.find((candidate) => candidate.id === id)
+  const idSummary = summaryOf({ id, index, entry, summary, report })
   if (!entry) {
     const suggestions = closestIds({ input: id, ids: entries.map((candidate) => candidate.id) }).map(toShortId)
     idSummary(`No extension named ${toShortId(id)}`, 'failed', [
@@ -128,7 +176,7 @@ async function runId({
     return await step({ entry, plannedSource, summary: idSummary })
   } catch (error) {
     logError(getErrorMessage(error))
-    idSummary(`${pascalCase(command)} failed`, 'failed', ['  See the error above'])
+    idSummary(`${pascalCase(command)} failed`, 'failed', [report ? getErrorMessage(error) : '  See the error above'])
     process.exitCode = exitCodeOf(error)
 
     return undefined
@@ -143,17 +191,20 @@ export async function forEachId({
   ids,
   entries,
   summary,
+  report,
   step,
 }: {
   command: string
   ids: Array<string>
   entries: Array<RegistryEntry>
   summary: Summary
+  /** Set for a run that prints JSON: each id then records its outcome instead of printing it. */
+  report?: Report | undefined
   step: (options: StepOptions) => Promise<StepResult>
 }): Promise<void> {
   let plannedSource: string | undefined
   for (const [index, id] of ids.entries()) {
-    const options = { command, id, index, entries, plannedSource, summary, step }
+    const options = { command, id, index, entries, plannedSource, summary, report, step }
     const result = await runId(options)
     if (result === 'canceled') return
     plannedSource = result?.plannedSource ?? plannedSource

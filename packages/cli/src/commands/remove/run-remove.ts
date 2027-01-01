@@ -2,15 +2,14 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readConfig, readImports } from '@kubb/core/internal'
-import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logStep, withSpinner } from '@kubb/core/internal/terminal'
+import { exitCodeOf, logBlock, logError, logStep, withSpinner } from '@kubb/core/internal/terminal'
 import type { ConfigEdit } from '@kubb/core/internal'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, readInstalledPackages } from '@kubb/core'
 import type { InstalledPackage, RegistryEntry } from '@kubb/core'
-import { createSummary } from '../../ui/command-summary.ts'
-import type { Summary } from '../../ui/command-summary.ts'
+import type { CommandResult, Summary } from '../../ui/command-summary.ts'
 import { fetchRegistryIndex, inDependencyOrder } from '../../registry/registry.ts'
-import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extension-steps.ts'
+import { confirmEntry, failedEdit, forEachId, pickExtensions, startCommand, toRegistryIds } from '../extension-steps.ts'
 import type { StepOptions, StepResult } from '../extension-steps.ts'
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager } from '../../package-manager/package-manager.ts'
@@ -24,6 +23,8 @@ export type RemoveOptions = {
   yes: boolean
   uninstall: boolean
   dryRun?: boolean | undefined
+  /** Prints nothing and returns the result, for `--json`. */
+  json?: boolean | undefined
 }
 
 type RemoveContext = {
@@ -234,13 +235,11 @@ async function removeEntry({ entry, plannedSource, summary, ...context }: Remove
  * empty. Runs the ids one at a time, each before the plugins it needs. Refuses the adapter and an extension another
  * one in the config depends on. With `dryRun`, stops after each preview.
  */
-export async function run({ ids, configPath, yes, uninstall, dryRun = false }: RemoveOptions): Promise<void> {
-  const cwd = process.cwd()
-  const summary = createSummary(process.hrtime())
-  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Remove ')) })
+export async function run({ ids, configPath, yes, uninstall, dryRun = false, json = false }: RemoveOptions): Promise<CommandResult | undefined> {
+  const { cwd, report, summary } = startCommand({ command: 'remove', yes, dryRun, json })
 
   try {
-    const named = toRegistryIds({ command: 'remove', ids, yes })
+    const named = toRegistryIds({ command: 'remove', ids, yes, json })
     const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
     if (!configFile) {
       throw new Diagnostics.Error({
@@ -259,11 +258,14 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
       ids: inDependencyOrder({ ids: picked, entries, dependentsFirst: true }),
       entries,
       summary,
+      report,
       step: (options) => removeEntry({ ...context, ...options }),
     })
   } catch (error) {
     logError(getErrorMessage(error))
-    summary('Remove failed', 'failed', ['  See the error above'])
+    summary('Remove failed', 'failed', [report ? getErrorMessage(error) : '  See the error above'])
     process.exitCode = exitCodeOf(error)
   }
+
+  return report?.result({ dryRun })
 }

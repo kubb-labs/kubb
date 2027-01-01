@@ -133,11 +133,38 @@ describe('run', () => {
   it('refuses --json on a command that does not print JSON', async () => {
     using write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
 
-    await run(['add', '--json'])
+    await run(['studio', 'pair', '--json'])
 
     const printed = [...write.mock.calls.map(([chunk]) => String(chunk)), ...stderr].join('')
     expect(process.exitCode).toBe(2)
     expect(JSON.parse(printed)).toMatchObject({ status: 'action_required', reason: 'json_not_supported' })
+  })
+
+  it('refuses --json on a run that would ask for confirmation', async () => {
+    using write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await run(['add', 'plugin-zod', '--json'])
+
+    const printed = [...write.mock.calls.map(([chunk]) => String(chunk)), ...stderr].join('')
+    expect(process.exitCode).toBe(2)
+    expect(JSON.parse(printed)).toMatchObject({ status: 'error', reason: 'confirmation_required' })
+  })
+
+  it('prints the completion script of a shell', async () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await run(['complete', 'zsh'])
+
+    expect(log.mock.calls.flat().join('\n')).toContain('#compdef kubb')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('answers the shell with the values of an argument', async () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await run(['complete', '--', 'telemetry', ''])
+
+    expect(log.mock.calls.flat().join('\n')).toMatch(/status\tShow the setting/)
   })
 
   it('refuses --json with --watch on generate', async () => {

@@ -5,6 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import * as clack from '@clack/prompts'
+import { releaseOutput } from '@kubb/core/internal/terminal'
 import { registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../registry/testing.ts'
 import { PackageManager } from '../../package-manager/package-manager.ts'
 import { groupedPicker } from '../../ui/grouped-picker.ts'
@@ -45,6 +46,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  releaseOutput()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.mocked(getAgentProfile).mockReturnValue({ isAgent: false })
@@ -101,6 +103,35 @@ describe('kubb add', () => {
     expect(summary).not.toContain('export default')
     expect(output.join('\n')).toContain('Options  kubb.dev/extensions/acme/plugin-x')
     expect(process.exitCode).toBeUndefined()
+  })
+
+  it('returns one outcome for each id with json, and prints nothing', async () => {
+    stubFetch({ body: registryIndex([pluginX]) })
+
+    const result = await run({ ids: ['acme/plugin-x', 'acme/nope'], yes: true, install: true, json: true })
+
+    expect(output).toStrictEqual([])
+    expect(install).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({
+      status: 'failed',
+      dryRun: false,
+      outcomes: [
+        { id: 'acme/plugin-x', package: '@acme/kubb-plugin-x', version: '1.2.0', status: 'success', message: 'Plugin ready' },
+        { id: 'acme/nope', status: 'failed', message: 'No extension named acme/nope' },
+      ],
+      errors: [],
+    })
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('asks for ids with json instead of opening the list, even in a terminal', async () => {
+    stubStdinTTY(true)
+
+    const result = await run({ ids: [], yes: false, install: true, dryRun: true, json: true })
+
+    expect(groupedPicker).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ status: 'failed', errors: [expect.stringContaining('Pass registry ids')] })
+    expect(process.exitCode).toBe(2)
   })
 
   it('previews the packages and the exact config lines before asking', async () => {
@@ -419,7 +450,7 @@ describe('kubb add', () => {
       label: 'no id outside a terminal',
       ids: [],
       yes: false,
-      message: 'Pass registry ids, such as plugin-zod, when using --yes, outside a terminal, or as an AI coding agent.',
+      message: 'Pass registry ids, such as plugin-zod, when using --yes or --json, outside a terminal, or as an AI coding agent.',
       code: 2,
     },
     { label: 'an id that is not owner/slug', ids: ['../etc/passwd'], yes: true, message: 'is not a registry id', code: 2 },

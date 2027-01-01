@@ -5,9 +5,11 @@ import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import { initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME, loadConfigs } from '@kubb/core/internal'
 import { exitCodeOf, isInteractiveRun, logError, logIntro, logOutro, logStep, logWarn, withSpinner } from '@kubb/core/internal/terminal'
-import { exists, formatMs, getElapsedMs, loadModule, pluralize, settled, write } from '@internals/utils'
+import { exists, formatMs, getElapsedMs, getErrorMessage, loadModule, pluralize, settled, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { fetchRegistryIndex, incompatibility, installSpec } from '../../registry/registry.ts'
+import { createReport } from '../../ui/command-summary.ts'
+import type { CommandResult, Report } from '../../ui/command-summary.ts'
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../package-manager/package-manager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../../package-manager/runtime-dependencies.ts'
@@ -44,6 +46,8 @@ export type InitOptions = {
    * writes, and the first run are skipped.
    */
   dryRun: DryRunExtension
+  /** Prints nothing and returns the result, for `--json`. Needs `yes`. */
+  json?: boolean | undefined
 }
 
 /** Generates from the config at `configPath` without a summary, and returns how many files it wrote. */
@@ -77,6 +81,8 @@ type Setup = {
   cwd: string
   yes: boolean
   dryRun: DryRunExtension
+  /** Set for a run that prints JSON: the closing line is then recorded instead of printed. */
+  report?: Report | undefined
   packageManager: PackageManager
   choices: Choices
 }
@@ -192,6 +198,7 @@ async function ensureGenerateScript({ cwd, yes, dryRun }: Pick<Setup, 'cwd' | 'y
 async function runFirstGeneration({
   yes,
   dryRun,
+  report,
   packageManager,
   choices,
   configPath,
@@ -217,7 +224,8 @@ async function runFirstGeneration({
   } catch (error) {
     logError(error instanceof Error ? error.message : String(error))
     const message = `Kubb is set up, but the first run failed. Fix the error, then run ${generateCommand({ packageManager, script, watch: false })}.`
-    if (yes) console.log(message)
+    if (report) report.summary()('First run failed', 'warning', [message])
+    else if (yes) console.log(message)
     else logOutro(styleText('yellow', message))
     process.exitCode = 1
     return false
@@ -226,12 +234,22 @@ async function runFirstGeneration({
 
 /** Installs, writes the config, adds the `generate` script, runs the first generation, and prints the closing line. */
 async function applyChoices(setup: Setup & { runtime: () => Map<string, string>; configPath: string }): Promise<void> {
-  const { yes, packageManager, configPath } = setup
+  const { cwd, yes, report, packageManager, choices, configPath } = setup
   await installPackages(setup)
   await writeConfig(setup)
   const script = await ensureGenerateScript(setup)
   if (!(await runFirstGeneration({ ...setup, configPath, script }))) return
 
+  if (report) {
+    report.summary()(setup.dryRun.enabled ? 'Setup planned' : 'Kubb is set up', setup.dryRun.enabled ? 'planned' : 'success', [
+      `Config  ${path.relative(cwd, configPath)}`,
+      `Input  ${choices.inputPath}`,
+      `Output  ${choices.outputPath}`,
+      `Plugins  ${choices.plugins.map((entry) => entry.artifact.package).join(', ') || 'none'}`,
+      `Next  ${generateCommand({ packageManager, script, watch: false })}`,
+    ])
+    return
+  }
   if (yes) {
     console.log(`Kubb is set up. Run ${generateCommand({ packageManager, script, watch: false })} after changing the spec.`)
     return
@@ -248,7 +266,8 @@ async function setUp({
   output: outputFlag,
   plugins: pluginsFlag,
   dryRun,
-}: InitOptions & { cwd: string; signal: AbortSignal }): Promise<void> {
+  report,
+}: InitOptions & { cwd: string; signal: AbortSignal; report: Report | undefined }): Promise<void> {
   // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
   const registry = fetchPlugins(signal)
   void settled(registry)
@@ -299,7 +318,7 @@ async function setUp({
     if (!overwrite) cancel('Keeping existing configuration.')
   }
 
-  await applyChoices({ cwd, yes, dryRun, packageManager, choices, configPath, runtime: () => reviewed?.runtime ?? runtimeOf(choices.plugins) })
+  await applyChoices({ cwd, yes, dryRun, report, packageManager, choices, configPath, runtime: () => reviewed?.runtime ?? runtimeOf(choices.plugins) })
 }
 
 /**
@@ -310,23 +329,28 @@ async function setUp({
  * keeps the setup, and sets exit code 3. A first generation that fails sets exit code 1.
  * Pass `yes: true` to skip all prompts and print one line per step.
  */
-export async function run(options: InitOptions): Promise<void> {
-  const { yes, dryRun } = options
+export async function run(options: InitOptions): Promise<CommandResult | undefined> {
+  const { yes, dryRun, json = false } = options
   const cwd = process.cwd()
+  const report = json ? createReport() : undefined
+  const result = () => report?.result({ dryRun: dryRun.enabled })
   const registryRequest = new AbortController()
 
   if (!yes) logIntro({ title: isInteractiveRun({ yes, dryRun: dryRun.enabled }) ? undefined : 'Set up Kubb' })
 
   try {
-    await setUp({ ...options, cwd, signal: registryRequest.signal })
+    await setUp({ ...options, cwd, signal: registryRequest.signal, report })
   } catch (error) {
     if (error instanceof Canceled) {
       // A request that is still open would keep the process alive after the cancel message.
       registryRequest.abort()
-      return
+      return result()
     }
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
+    report?.summary()('Setup failed', 'failed', [getErrorMessage(error)])
     process.exitCode = exitCodeOf(error)
   }
+
+  return result()
 }

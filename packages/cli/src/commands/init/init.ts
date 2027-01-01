@@ -1,5 +1,5 @@
-import { defineWithTypes } from 'gunshi'
-import { dryRunId, type DryRunExtensions } from '../args.ts'
+import { defineWithTypes, jsonArgs } from 'gunshi'
+import { assertNoPrompt, dryRunId, type DryRunExtensions } from '../args.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'init',
@@ -14,6 +14,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   ].join('\n'),
   toKebab: true,
   args: {
+    ...jsonArgs,
     yes: {
       type: 'boolean',
       description: 'Skip prompts and use the detected spec, the default plugin, and the default output folder',
@@ -41,7 +42,18 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   },
   async run({ values, extensions }) {
     // Imported here, so `kubb --help` does not load the runner.
+    assertNoPrompt({ json: values.json, unattended: values.yes, flags: '--yes' })
     const { run } = await import('./run-init.ts')
-    await run({ yes: values.yes, input: values.input, output: values.output, plugins: values.plugins, dryRun: extensions[dryRunId] })
+
+    return {
+      setup: await run({
+        yes: values.yes,
+        input: values.input,
+        output: values.output,
+        plugins: values.plugins,
+        dryRun: extensions[dryRunId],
+        json: values.json,
+      }),
+    }
   },
 })

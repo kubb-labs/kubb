@@ -4,6 +4,7 @@ import * as clack from '@clack/prompts'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../registry/testing.ts'
 import { PackageManager } from '../../package-manager/package-manager.ts'
+import { releaseOutput } from '@kubb/core/internal/terminal'
 import { run } from './run-update.ts'
 
 vi.mock('../../package-manager/package-manager.ts', async (importOriginal) => {
@@ -41,6 +42,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  releaseOutput()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.mocked(clack.multiselect).mockClear()
@@ -61,6 +63,22 @@ describe('kubb update', () => {
     expect(install).not.toHaveBeenCalled()
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(process.exitCode).toBeUndefined()
+  })
+
+  it('returns each version change with json, and prints nothing', async () => {
+    const result = await run({ ids: [], dryRun: true, yes: false, json: true })
+
+    expect(output).toStrictEqual([])
+    expect(install).not.toHaveBeenCalled()
+    expect(result).toMatchObject({
+      status: 'planned',
+      dryRun: true,
+      outcomes: [
+        { id: 'acme/plugin-x', package: '@acme/kubb-plugin-x', from: '1.0.0', version: '1.1.0', status: 'planned' },
+        { id: 'acme/plugin-z', package: '@acme/kubb-plugin-z', from: '1.0.0', version: '2.0.0', status: 'planned' },
+        { status: 'planned', message: 'Updates available' },
+      ],
+    })
   })
 
   it('pre-selects the minors and leaves a major unselected with its headline change and guide', async () => {

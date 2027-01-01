@@ -37,10 +37,11 @@ The [registry ids](/docs/6.x/reference/commands#ids) to update. Without ids, it 
 
 ## Options {#options}
 
-| Flag          | Default | What it does                                                                     |
-| ------------- | ------- | -------------------------------------------------------------------------------- |
-| `--yes`, `-y` | `false` | Skips the prompts, and installs the updates that [start selected](#update-scope) |
-| `--dry-run`   | `false` | Lists the updates, then stops                                                    |
+| Flag          | Default | What it does                                                                                       |
+| ------------- | ------- | -------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y` | `false` | Skips the prompts, and installs the updates that [start selected](#update-scope)                   |
+| `--dry-run`   | `false` | Lists the updates, then stops                                                                      |
+| `--json`      | `false` | Prints [the result as JSON](/docs/6.x/reference/commands#setup-json). Needs `--yes` or `--dry-run` |
 
 ## Examples
 
