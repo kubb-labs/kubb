@@ -1,5 +1,5 @@
 import { EventQueue } from '@internals/utils'
-import { isLossy, type KubbEvent, registerEventNames, type Run } from '@kubb/core'
+import { isLossy, type KubbEvent, registerEventNames, type Run, type RunEvent } from '@kubb/core'
 import type { RunnerPermission } from '../protocol.ts'
 
 export type StudioConnectedContext = {
@@ -70,7 +70,7 @@ export type StudioEvent = {
 /**
  * What `runner.events` yields: the events of every run, and the events of the connection itself.
  */
-export type RunnerEvent = KubbEvent | StudioEvent
+export type RunnerEvent = RunEvent | StudioEvent
 
 /**
  * A running connection. `events` is for one reader and ends with the connection. `closed` settles then, and rejects

@@ -6,7 +6,7 @@ export { createKubb } from './generate/kubb.ts'
 export { checkoutGitInput, type GitInputOptions } from './input/git-input.ts'
 export { getInputKind } from './input/input.ts'
 
-export { createRun, getEventSource, type Run, type RunListener, type RunListenerPayloads, type RunOptions } from './run/create-run.ts'
+export { createRun, type Run, type RunEvent, type RunListener, type RunListenerPayloads, type RunOptions } from './run/create-run.ts'
 export { eventName, isLossy, registerEventNames } from './run/events.ts'
 export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, KubbEventInput } from './run/events.ts'
 export { runCommand, type CommandResult, type FinishedCommand, type RunCommandOptions } from './output/run-command.ts'

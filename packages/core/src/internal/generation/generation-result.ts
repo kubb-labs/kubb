@@ -1,4 +1,4 @@
-import { type Config, type Diagnostic, type DiagnosticPosition, Diagnostics, eventName, getEventSource, type KubbEvent } from '../../index.ts'
+import { type Config, type Diagnostic, type DiagnosticPosition, Diagnostics, eventName, type RunEvent } from '../../index.ts'
 
 /**
  * What a run did to one generated file.
@@ -86,8 +86,8 @@ export function generationFailure(diagnostics: ReadonlyArray<Diagnostic>): Error
  * if (result) printSummary(result, { logLevel: logLevel.info })
  * ```
  */
-export function toGenerationResult(event: KubbEvent): GenerationResult | undefined {
-  const source = event.type === eventName.runDone && getEventSource(event)
+export function toGenerationResult(event: RunEvent): GenerationResult | undefined {
+  const source = event.type === eventName.runDone && event.source
   if (!source) return undefined
   const { duration, fileCount, status } = event.data
 

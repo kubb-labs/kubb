@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
-import { createKubb, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
+import { createKubb, type Diagnostic, Diagnostics, eventName, type ProblemDiagnostic, type RunEvent, type UserConfig } from '@kubb/core'
 import { findConfigFile, logLevel, printSummary, toGenerationResult } from '@kubb/core/internal'
 import { loadConfigFile } from './load-config-file.ts'
 import type { UnpluginFactory } from 'unplugin'
@@ -32,7 +32,7 @@ const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModul
 
 const name = 'unplugin-kubb'
 
-async function report(events: AsyncIterable<KubbEvent>): Promise<void> {
+async function report(events: AsyncIterable<RunEvent>): Promise<void> {
   for await (const event of events) {
     const result = toGenerationResult(event)
     if (result) printSummary(result, { logLevel: logLevel.info })
@@ -42,7 +42,7 @@ async function report(events: AsyncIterable<KubbEvent>): Promise<void> {
 }
 
 // A failure to print must not fail the host build.
-async function reportEvents(events: AsyncIterable<KubbEvent>): Promise<void> {
+async function reportEvents(events: AsyncIterable<RunEvent>): Promise<void> {
   try {
     await report(events)
   } catch (error) {

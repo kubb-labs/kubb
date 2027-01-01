@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { KubbEvent, KubbEventInput } from './events.ts'
-import { createRun, getEventSource } from './create-run.ts'
+import type { KubbEventInput } from './events.ts'
+import { createRun, type RunEvent } from './create-run.ts'
 import type { Config } from '../config/config.ts'
 
 const MAX_QUEUED = 1_024
@@ -9,7 +9,7 @@ const warning = (message: string): KubbEventInput => ({ type: 'kubb:message', da
 const progress: KubbEventInput = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
 const start: KubbEventInput = { type: 'kubb:run:start', data: {} }
 
-async function emitted({ events, source }: { events: Array<KubbEventInput>; source?: Config }): Promise<Array<KubbEvent>> {
+async function emitted({ events, source }: { events: Array<KubbEventInput>; source?: Config }): Promise<Array<RunEvent>> {
   const run = createRun({ id: 'run-1' })
   for (const event of events) run.emit(event, source)
   run.close()
@@ -79,15 +79,16 @@ describe('createRun', () => {
   })
 })
 
-describe('getEventSource', () => {
-  it('returns the object an event was made from, and nothing for an event read from JSON', async () => {
+describe('event.source', () => {
+  it('is the object an event was made from, and stays out of JSON and copies', async () => {
     const source = { root: path.resolve('/srv/app') } as Config
     const [event] = await emitted({ events: [start], source })
     if (event?.type !== 'kubb:run:start') throw new Error('Expected kubb:run:start')
 
-    expect(getEventSource(event)).toBe(source)
-    expect(getEventSource(JSON.parse(JSON.stringify(event)))).toBeUndefined()
+    expect(event.source).toBe(source)
     expect(JSON.stringify(event)).not.toContain('root')
+    expect({ ...event }).not.toHaveProperty('source')
+    expect(structuredClone(event)).not.toHaveProperty('source')
   })
 })
 

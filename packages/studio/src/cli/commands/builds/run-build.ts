@@ -13,7 +13,7 @@ import {
 } from '@kubb/core/internal'
 import { createPlainWriter, installSummary } from '@kubb/core/internal/terminal'
 import { formatMs, isRecord, pluralize, read, toError } from '@internals/utils'
-import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource } from '@kubb/core'
+import { createRun, type Diagnostic, Diagnostics, eventName } from '@kubb/core'
 import { version as kubbVersion } from '../../../../package.json'
 import { type CiContext, detectCi } from './ci.ts'
 import { loadBuild } from '../../../builds/load-build.ts'
@@ -263,7 +263,7 @@ export async function build(options: BuildOptions): Promise<void> {
   const print = async () => {
     try {
       for await (const event of run.events) {
-        const problem = event.type === eventName.diagnostic && getEventSource(event)
+        const problem = event.type === eventName.diagnostic && event.source
         if (problem) problems.push(problem)
         await summary.push(event)
         if (event.type === eventName.runDone && event.data.status !== 'failed') {
