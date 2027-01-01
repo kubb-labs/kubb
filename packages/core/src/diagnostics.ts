@@ -206,18 +206,28 @@ type ReporterHost = typeof globalThis & { [reporterKey]?: AsyncLocalStorage<(dia
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
 
 /**
+ * The optional details of a problem. Without a `code`, a problem gets the general one for its kind.
+ */
+export type ProblemOptions = Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location' | 'cause'>>
+
+/**
  * An `Error` that carries a {@link Diagnostic}, so structured problems can flow
  * through the existing throw/catch paths while keeping their code and location.
  *
  * @example
  * ```ts
- * throw new Diagnostics.Error({ code: diagnosticCode.refNotFound, severity: 'error', message: `Could not find ${ref}`, location: { kind: 'schema', pointer: ref, ref } })
+ * throw new Diagnostics.Error('No support for Pet.', { help: 'Exclude the schema.' })
  * ```
  */
 export class DiagnosticError extends Error {
   diagnostic: ProblemDiagnostic
 
-  constructor(diagnostic: ProblemDiagnostic) {
+  constructor(message: string, options?: ProblemOptions)
+  constructor(diagnostic: ProblemDiagnostic)
+  constructor(problem: string | ProblemDiagnostic, options?: ProblemOptions) {
+    // `KUBB_UNKNOWN` turns into `KUBB_PLUGIN_FAILED` or `KUBB_ADAPTER_FAILED` once Kubb knows which extension threw it.
+    const diagnostic: ProblemDiagnostic =
+      typeof problem === 'string' ? { code: diagnosticCode.unknown, severity: 'error', message: problem, ...options } : problem
     super(diagnostic.message, { cause: diagnostic.cause })
     this.name = 'DiagnosticError'
     this.diagnostic = diagnostic
@@ -294,6 +304,39 @@ export class Diagnostics {
     }
     sink(diagnostic)
     return true
+  }
+
+  /**
+   * Runs `fn`, and adds `plugin` to every problem it reports without one.
+   *
+   * @internal
+   */
+  static reportAs<T>(plugin: string, fn: () => T): T {
+    const sink = Diagnostics.#reporterStorage.getStore()
+    if (!sink) return fn()
+    return Diagnostics.#reporterStorage.run((diagnostic) => sink(isProblem(diagnostic) && !diagnostic.plugin ? { ...diagnostic, plugin } : diagnostic), fn)
+  }
+
+  /**
+   * Reports an error and continues, so a plugin can list several. The build fails at the end. To stop the plugin
+   * right away, throw a {@link Diagnostics.Error}.
+   */
+  static error(message: string, options?: ProblemOptions): void {
+    Diagnostics.report({ code: diagnosticCode.pluginFailed, severity: 'error', message, ...options })
+  }
+
+  /**
+   * Reports a warning. It shows in the run summary and does not fail the build.
+   */
+  static warn(message: string, options?: ProblemOptions): void {
+    Diagnostics.report({ code: diagnosticCode.pluginWarning, severity: 'warning', message, ...options })
+  }
+
+  /**
+   * Reports a note. It shows in the run summary and does not fail the build.
+   */
+  static info(message: string, options?: ProblemOptions): void {
+    Diagnostics.report({ code: diagnosticCode.pluginInfo, severity: 'info', message, ...options })
   }
 
   /**

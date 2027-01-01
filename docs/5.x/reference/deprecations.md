@@ -168,8 +168,9 @@ The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:ho
 | `isExtensionManifest`, `manifestProblems` | Nothing. The Kubb CLI and the registry check a manifest.                                                      |
 | `provides` in the plugin parts            | [The name of the plugin](#provides)                                                                           |
 | `ctx.plugins`                             | `ctx.getPlugin(name)`, or `ctx.config.plugins` for the list                                                   |
-| `ctx.error()`                             | Throw a `Diagnostics.Error`, or call [`Diagnostics.report`](/docs/5.x/reference/kit/engine) to continue       |
-| `ctx.info()`                              | `Diagnostics.report` with `severity: 'info'`                                                                  |
+| `ctx.warn()`                              | [`Diagnostics.warn()`](/docs/5.x/reference/kit/engine)                                                        |
+| `ctx.error()`                             | `Diagnostics.error()`, or throw a `Diagnostics.Error` to stop the plugin                                      |
+| `ctx.info()`                              | `Diagnostics.info()`                                                                                          |
 
 v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime without a printer, so check it first.
 

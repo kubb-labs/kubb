@@ -233,7 +233,7 @@ A resolved path escapes `output.path`, so Kubb refuses to write it.
 
 ### KUBB_PLUGIN_FAILED {#kubb-plugin-failed}
 
-A plugin threw, with the error as the cause, or called `ctx.error`. Authors can raise a stable code with [`Diagnostics.Error` or `Diagnostics.report`](/docs/5.x/reference/kit/engine#diagnostics).
+A plugin threw, with the error as the cause, or called `Diagnostics.error`. Authors can raise a stable code with [`Diagnostics.Error` or `Diagnostics.report`](/docs/5.x/reference/kit/engine#diagnostics).
 
 **Fix:** Check the plugin options and the node at `at:`, then report the [crash](#crashes).
 
@@ -367,7 +367,7 @@ A plugin wrote a file outside `output.path` and `shared.path`, which `output.cle
 
 ### KUBB_PLUGIN_WARNING {#kubb-plugin-warning}
 
-A plugin called `ctx.warn`, or its `setup` returned [parts](/docs/5.x/reference/kit/plugins#plugin-parts) that Kubb reads as options. Authors can add a code and location with `Diagnostics.report`.
+A plugin called `Diagnostics.warn`, or its `setup` returned [parts](/docs/5.x/reference/kit/plugins#plugin-parts) that Kubb reads as options. Authors can add a code and location with `Diagnostics.report`.
 
 **Fix:** Adjust the input or the plugin options. In your own plugin, correct the part the message names.
 
@@ -393,7 +393,7 @@ The time a plugin spent in its `kubb:plugin:start` and [visit hooks](/docs/5.x/r
 
 ### KUBB_PLUGIN_INFO {#kubb-plugin-info}
 
-A plugin called `ctx.info`, shown in the summary. Authors can add a code with `Diagnostics.report`.
+A plugin called `Diagnostics.info`, shown in the summary.
 
 **Fix:** None needed.
 

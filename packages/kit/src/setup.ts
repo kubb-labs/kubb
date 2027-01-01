@@ -267,7 +267,7 @@ export async function runFinalize(ctx: PluginVisitContext | undefined): Promise<
 
   // The payload of `kubb:plugins:end` has the files from before its first listener ran. These are current, so a later
   // plugin sees what an earlier `finalize` added.
-  const files = await finalize(ctx.driver.fileManager.files, toKitVisitContext(ctx))
+  const files = await Diagnostics.reportAs(ctx.plugin.name, () => finalize(ctx.driver.fileManager.files, toKitVisitContext(ctx)))
   if (files) await ctx.upsertFile(...files.map((file) => ast.factory.createFile(file)))
 }
 

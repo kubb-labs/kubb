@@ -176,6 +176,14 @@ describe('setup of a plugin', () => {
     expect(seen).toStrictEqual(['gen/first.ts'])
   })
 
+  it('names the plugin in what its finalize reports', async () => {
+    const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-a' }, setup: () => ({ finalize: () => Diagnostics.warn('Enum has no values') }) })
+
+    const { problems } = await build(plugin())
+
+    expect(problems).toMatchObject([{ code: 'KUBB_PLUGIN_WARNING', message: 'Enum has no values', plugin: 'plugin-a' }])
+  })
+
   it('reports a finalize that throws against its plugin and keeps the files of the others', async () => {
     const failing = defineExtension({
       kind: 'plugin',

@@ -206,6 +206,41 @@ function inputAdapter() {
   return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) })
 }
 
+describe('Diagnostics in a plugin', () => {
+  test('names the plugin in what its setup and visit hooks report, and keeps the details', async () => {
+    const driver = makeDriver(
+      makeConfig({
+        adapter: inputAdapter(),
+        plugins: [
+          {
+            name: 'a',
+            setup: () => Diagnostics.info('starting'),
+            hooks: { 'kubb:plugin:visit:end': () => Diagnostics.warn('Enum has no values', { help: 'Add values.' }) },
+          },
+          { name: 'b', hooks: { 'kubb:plugin:visit:end': () => Diagnostics.error('No support for Pet') } },
+          {
+            name: 'c',
+            hooks: {
+              'kubb:plugin:visit:end': () => {
+                throw new Diagnostics.Error('Stopped')
+              },
+            },
+          },
+        ],
+      }),
+    )
+    await driver.setup()
+    const { diagnostics } = await driver.run()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      { code: 'KUBB_PLUGIN_INFO', severity: 'info', message: 'starting', plugin: 'a' },
+      { code: 'KUBB_PLUGIN_WARNING', severity: 'warning', message: 'Enum has no values', help: 'Add values.', plugin: 'a' },
+      { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: 'No support for Pet', plugin: 'b' },
+      { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: 'Stopped', plugin: 'c' },
+    ])
+  })
+})
+
 describe('Driver#input', () => {
   const document = { openapi: '3.1.0' }
 

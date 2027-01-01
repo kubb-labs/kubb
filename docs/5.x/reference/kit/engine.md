@@ -83,6 +83,8 @@ The deprecated `.build()` and `.safeBuild()` return a `BuildOutput`:
 
 | Member                                               | Does                                                                                                                                              |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Diagnostics.warn(message, options?)`, `info()`      | Report a warning or a note.                                                                                                                       |
+| `Diagnostics.error(message, options?)`               | Reports an error and continues. The build fails at the end.                                                                                       |
 | `Diagnostics.Error`, `code`                          | Error class that carries a problem diagnostic, and the code catalog, such as `Diagnostics.code.refNotFound`.                                      |
 | `Diagnostics.report`                                 | Adds a diagnostic to the running build, or returns `false` outside one.                                                                           |
 | `Diagnostics.from`                                   | Turns a thrown value into a problem, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`.                                                           |
@@ -91,13 +93,13 @@ The deprecated `.build()` and `.safeBuild()` return a `BuildOutput`:
 | `Diagnostics.count`                                  | Counts errors, warnings, and infos.                                                                                                               |
 | `Diagnostics.explain`, `docsUrl`                     | Return a code's catalog entry (`title`, `cause`, and `fix`) or its kubb.dev URL.                                                                  |
 
-Throw a `Diagnostics.Error` instead of an `Error` to give a stable code, severity, and location:
+A message is enough, and Kubb adds the name of the plugin. Throw a `Diagnostics.Error` to stop the plugin right away. The optional `options` are `code`, `help`, `location`, and `cause`:
 
-```typescript [adapter.ts]
-throw new Diagnostics.Error({
+```typescript [template.ts]
+Diagnostics.warn('The enum "Status" has no values.')
+
+throw new Diagnostics.Error('Could not find a definition for #/components/schemas/Pet.', {
   code: Diagnostics.code.refNotFound,
-  severity: 'error',
-  message: 'Could not find a definition for #/components/schemas/Pet.',
   location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
 })
 ```
