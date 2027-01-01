@@ -218,6 +218,8 @@ export type ProblemOptions = Partial<Pick<ProblemDiagnostic, 'code' | 'help' | '
  * ```ts
  * throw new Diagnostics.Error('No support for Pet.', { help: 'Exclude the schema.' })
  * ```
+ *
+ * @deprecated Use `Diagnostics.Error`, the same class. Removed from `@kubb/core` in Kubb v6.
  */
 export class DiagnosticError extends Error {
   diagnostic: ProblemDiagnostic

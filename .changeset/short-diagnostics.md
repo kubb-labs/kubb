@@ -12,3 +12,5 @@ Report a problem from a plugin with only a message. Kubb adds the name of the pl
 - Each takes `code`, `help`, `location`, and `cause` as an optional second argument.
 
 `ctx.warn()` is now deprecated, next to `ctx.error()` and `ctx.info()`. All three keep working in v5.
+
+The `DiagnosticError` export of `@kubb/core` is now deprecated too. Use `Diagnostics.Error`, the same class.
