@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@kubb/build": "5.45.6",
-    "@kubb/core": "5.45.6",
-    "@kubb/renderer-jsx": "5.45.6",
-    "@kubb/studio": "5.45.6",
-    "kubb": "5.45.6",
+    "@kubb/build": "5.45.7",
+    "@kubb/core": "5.45.7",
+    "@kubb/renderer-jsx": "5.45.7",
+    "@kubb/studio": "5.45.7",
+    "kubb": "5.45.7",
     "tinyexec": "1.6.0"
   }
 }
