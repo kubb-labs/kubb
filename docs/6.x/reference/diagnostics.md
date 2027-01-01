@@ -424,7 +424,7 @@ The time a plugin spent in [the walk](/docs/6.x/reference/kit/hooks#the-walk), w
 
 ### KUBB_PLUGIN_INFO {#kubb-plugin-info}
 
-A plugin reported a note through [`Diagnostics.report`](/docs/6.x/reference/kit/engine#diagnostics), shown in the summary.
+A plugin reported a note through [`Diagnostics.info`](/docs/6.x/reference/kit/engine#diagnostics), shown in the summary.
 
 **Fix:** None needed.
 

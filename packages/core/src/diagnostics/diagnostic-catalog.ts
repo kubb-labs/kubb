@@ -130,7 +130,7 @@ const diagnosticCatalog = {
   pluginInfo: {
     code: 'KUBB_PLUGIN_INFO',
     title: 'Plugin info',
-    cause: 'A plugin reported an informational message through `Diagnostics.report`.',
+    cause: 'A plugin reported an informational message through `Diagnostics.info`.',
     fix: 'Informational only. No action is required.',
   },
   unsupportedFormat: {

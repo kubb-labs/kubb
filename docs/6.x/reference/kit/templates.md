@@ -88,7 +88,7 @@ Next to [`ctx.file`](#file), [`ctx.from`](#from), and [`ctx.memo`](#memo), the c
 | `ctx.getResolver()`   | `(name: string) => Resolver`                               | Returns another plugin's resolver                                |
 | `ctx.warn()`          | `(message, options?: { code?, help?, location? }) => void` | Reports a warning for this plugin, which does not fail the build |
 
-To fail the build, throw. A [`Diagnostics.Error`](/docs/6.x/reference/kit/engine#diagnostics) keeps its code, help, and location. To report an error or a note and continue, call `Diagnostics.report` with `plugin: ctx.plugin.name`.
+To report a note or an error, call [`Diagnostics.info` or `Diagnostics.error`](/docs/6.x/reference/kit/engine#diagnostics). To stop the plugin, throw a `Diagnostics.Error`.
 
 ## `ctx.file` {#file}
 

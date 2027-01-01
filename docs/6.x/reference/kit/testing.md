@@ -84,6 +84,6 @@ Every option is optional.
 `renderTemplate` returns the result of the generation:
 
 - `files` holds each file with its printed source as `text`, without the default banner. The files of `plugins` are in it too.
-- `diagnostics` holds what the template reported with `ctx.warn()` or `Diagnostics.report`.
+- `diagnostics` holds what the template reported with `ctx.warn()` or `Diagnostics`.
 
 The first error a template throws or reports rejects the promise with a `Diagnostics.Error`.

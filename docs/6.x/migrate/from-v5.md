@@ -433,10 +433,10 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 | `kubb:generate:*`                                         | A template of that kind                                                                      |
 | `ctx.setOptions(options)`, `ctx.injectFile(file)`         | `options` and `files: [file]` in what `setup` returns                                        |
 | `getPlugin` in the `kubb:build:start` payload             | `ctx.getPlugin(name)`                                                                        |
-| `ctx.hooks`                                               | `ctx.warn()`, or `Diagnostics.report`                                                        |
+| `ctx.hooks`                                               | `Diagnostics.warn()`, `Diagnostics.info()`, and `Diagnostics.error()`                        |
 | `ctx.plugins`                                             | `ctx.getPlugin(name)`, or `ctx.config.plugins` for the list                                  |
-| `ctx.error(message)`                                      | Throw a `Diagnostics.Error`, or call `Diagnostics.report` to continue                        |
-| `ctx.info(message)`                                       | `Diagnostics.report` with `severity: 'info'`                                                 |
+| `ctx.error(message)`                                      | `Diagnostics.error(message)`, or throw a `Diagnostics.Error` to stop the plugin              |
+| `ctx.info(message)`                                       | `Diagnostics.info(message)`                                                                  |
 | `this` in `setup`, `render`, and the printer factory      | [`ctx`](/docs/6.x/reference/kit/context). v5 shows no warning, so search for `this.`         |
 | `useKubb`, `useConfig`, `useOptions`                      | `ctx`                                                                                        |
 | A resolver another plugin kept in `ctx.memo`              | `ctx.getResolver(name)`                                                                      |
