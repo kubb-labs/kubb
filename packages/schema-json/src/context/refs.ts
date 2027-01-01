@@ -1,4 +1,4 @@
-import { memo, readPointer } from '@internals/utils'
+import { isObject, memo, readPointer } from '@internals/utils'
 import { type Diagnostic, Diagnostics, type ast } from '@kubb/kit'
 import type { ParseFn } from './convert-context.ts'
 import { isReference } from '../schema/schema-checks.ts'
@@ -7,6 +7,12 @@ import type { SchemaObject } from '../schema/schema-object.ts'
 /**
  * The document a `$ref` points into, and where it keeps its named schemas.
  */
+// How many targets are parsed inside one another before the rest of the chain is parsed deepest first.
+const MAX_NESTED_REFS = 64
+
+// Their values are data, not schemas.
+const DATA_KEYS: ReadonlySet<string> = new Set(['example', 'examples', 'default', 'enum', 'const'])
+
 export type RefsOptions = {
   document: Record<string, unknown>
   /**
@@ -38,6 +44,7 @@ export class Refs {
   readonly #resolvedNodeCache = new Map<string, ast.SchemaNode | undefined>()
   readonly #mergedNodeCache = new Map<string, ast.SchemaNode>()
   readonly #resolvingRefs = new Set<string>()
+  #depth = 0
 
   constructor({ document, schemaPrefix = '#/$defs/' }: RefsOptions) {
     this.#document = document
@@ -80,21 +87,67 @@ export class Refs {
    */
   resolveNode(refPath: string, parse: ParseFn): ast.SchemaNode | undefined {
     if (this.#resolvingRefs.has(refPath)) return undefined
+    if (this.#depth >= MAX_NESTED_REFS && !this.#resolvedNodeCache.has(refPath)) this.#resolveChain(refPath, parse)
 
-    return memo(this.#resolvedNodeCache, refPath, () => {
-      let referenced: SchemaObject | null | undefined
-      try {
-        referenced = this.resolve<SchemaObject | null>(refPath)
-      } catch (error) {
-        // A missing ref outside a build is no node; any other error is a real failure.
-        if (Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.refNotFound) return undefined
-        throw error
+    return memo(this.#resolvedNodeCache, refPath, () => this.#parseTarget(refPath, parse))
+  }
+
+  #parseTarget(refPath: string, parse: ParseFn): ast.SchemaNode | undefined {
+    let referenced: SchemaObject | null | undefined
+    try {
+      referenced = this.resolve<SchemaObject | null>(refPath)
+    } catch (error) {
+      // A missing ref outside a build is no node; any other error is a real failure.
+      if (Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.refNotFound) return undefined
+      throw error
+    }
+    // A target that is the value `null` is no schema either.
+    if (referenced == null) return undefined
+    const schema = referenced
+    return this.#parseResolving(refPath, () => parse({ schema }))
+  }
+
+  /**
+   * Parses the targets that `start` reaches, the deepest first, so parsing `start` finds each of them in the cache.
+   * A ref whose target holds a ref is parsed inside the parse of that target, so a long chain of refs would
+   * otherwise overflow the call stack. A target on the way down counts as resolving, as it does in a nested
+   * parse, so a cycle ends at the same ref.
+   */
+  #resolveChain(start: string, parse: ParseFn): void {
+    const path = [{ ref: start, pending: this.#refsIn(start) }]
+    this.#resolvingRefs.add(start)
+    try {
+      for (let frame = path.at(-1); frame; frame = path.at(-1)) {
+        const next = frame.pending.pop()
+        if (next === undefined) {
+          path.pop()
+          this.#resolvingRefs.delete(frame.ref)
+          const { ref } = frame
+          memo(this.#resolvedNodeCache, ref, () => this.#parseTarget(ref, parse))
+          continue
+        }
+        if (this.#resolvingRefs.has(next) || this.#resolvedNodeCache.has(next)) continue
+        this.#resolvingRefs.add(next)
+        path.push({ ref: next, pending: this.#refsIn(next) })
       }
-      // A target that is the value `null` is no schema either.
-      if (referenced == null) return undefined
-      const schema = referenced
-      return this.#parseResolving(refPath, () => parse({ schema }))
-    })
+    } finally {
+      for (const { ref } of path) this.#resolvingRefs.delete(ref)
+    }
+  }
+
+  // The local refs in the target of `refPath`. Data, such as an example, is not a schema, so it is skipped.
+  #refsIn(refPath: string): Array<string> {
+    const found: Array<string> = []
+    const queue: Array<unknown> = [this.resolve(refPath, { report: false })]
+    while (queue.length) {
+      const value = queue.pop()
+      if (!isObject(value)) continue
+      if (isReference(value) && value.$ref.startsWith('#')) found.push(value.$ref)
+      for (const [key, child] of Object.entries(value)) {
+        if (!DATA_KEYS.has(key) && !key.startsWith('x-')) queue.push(child)
+      }
+    }
+    return found
   }
 
   /**
@@ -110,9 +163,11 @@ export class Refs {
 
   #parseResolving<T>(refPath: string, parse: () => T): T {
     this.#resolvingRefs.add(refPath)
+    this.#depth++
     try {
       return parse()
     } finally {
+      this.#depth--
       this.#resolvingRefs.delete(refPath)
     }
   }

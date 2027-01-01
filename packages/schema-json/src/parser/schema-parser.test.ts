@@ -29,6 +29,29 @@ describe('createSchemaParser with JSON Schema', () => {
     expect(parseWithDefs({ $ref: '#/$defs/Missing' })).toMatchObject({ type: 'unknown' })
   })
 
+  describe('a long chain of refs', () => {
+    const count = 5000
+    const link = (index: number): SchemaObject => ({ type: 'object', properties: { next: { $ref: `#/$defs/Link${index}` } } })
+    const parseChain = (last: SchemaObject) => {
+      const chain: Record<string, SchemaObject> = { [`Link${count - 1}`]: last }
+      for (let index = 0; index < count - 1; index++) chain[`Link${index}`] = link(index + 1)
+      const node = createSchemaParser({ refs: createRefs({ document: { $defs: chain } }), definitions: chain }).parse({ schema: link(0), name: 'Root' })
+
+      // Follows `next` from target to target, and counts the refs that have one.
+      let targets = 0
+      for (let target: ast.SchemaNode | undefined = node; target?.type === 'object'; targets++) target = ast.ref.getTarget(target.properties[0]?.schema)
+      return targets - 1
+    }
+
+    it('gives every ref its target when each schema refers to the next', () => {
+      expect(parseChain({ type: 'string' })).toBe(count - 1)
+    })
+
+    it('ends a cycle at the ref that closes it', () => {
+      expect(parseChain(link(0))).toBe(count)
+    })
+  })
+
   it('matches a bare schema name in a discriminator mapping with its $defs reference', () => {
     const node = parseWithDefs({
       oneOf: [{ $ref: '#/$defs/Cat' }, { $ref: '#/$defs/Dog' }],
