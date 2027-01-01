@@ -159,6 +159,86 @@ jobs:
       - name: Test the plugins
         run: pnpm --dir ../plugins test
 
+  # Runs the tests of the community plugins against this build. A failure shows on the pull request without blocking the merge.
+  community-plugins:
+    name: Community plugins (${{ matrix.name }})
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # `kubb-5.45` is the branch of our open pull request on each plugin. Use the repository of its author once that is merged.
+        include:
+          - name: playwright
+            repository: kubb-labs/kubb-plugin-playwright
+            ref: kubb-5.45
+            packages: .
+            test: pnpm test
+          - name: validonce
+            repository: kubb-labs/validonce
+            ref: kubb-5.45
+            packages: js kubb-plugin
+            test: pnpm --dir js build && pnpm --dir js exec vitest run test/kubb.test.ts && pnpm --dir kubb-plugin test
+    env:
+      # Keeps our pnpm, since an older one that a plugin pins does not read the overrides.
+      pnpm_config_pm_on_fail: ignore
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - *setup
+
+      - *build
+
+      - name: Check out the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          path: community-plugin
+          persist-credentials: false
+
+      # An override does not reach a peer that pnpm installs by itself, so `@kubb/kit` and `@kubb/renderer-jsx` become dependencies.
+      - name: Link the plugin to this build
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          mv community-plugin ../community-plugin
+          cd ../community-plugin
+          {
+            printf '\noverrides:\n'
+            for dir in "$GITHUB_WORKSPACE"/packages/*; do
+              echo "  '$(jq -r .name "$dir/package.json")': link:$dir"
+            done
+          } >> pnpm-workspace.yaml
+          filters=()
+          for package in $PACKAGES; do
+            (cd "$package" && npm pkg set 'devDependencies.@kubb/kit=*' 'devDependencies.@kubb/renderer-jsx=*')
+            filters+=(--filter "./$package")
+          done
+          pnpm install --no-frozen-lockfile --ignore-scripts "${filters[@]}"
+
+      - name: Check that no Kubb package comes from npm
+        run: |
+          for dir in packages/*; do
+            name="$(jq -r .name "$dir/package.json")"
+            if compgen -G "../community-plugin/node_modules/.pnpm/${name/\//+}@*" > /dev/null; then
+              echo "::error::$name comes from npm instead of this build"
+              exit 1
+            fi
+          done
+
+      - name: Test the plugin
+        working-directory: ../community-plugin
+        run: ${{ matrix.test }}
+
   linting:
     name: Linting
     timeout-minutes: 15
@@ -189,7 +269,7 @@ jobs:
       pull-requests: write
     # pkg-pr-new publishes preview packages, so gate it on a package changing.
     if: github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.packages == 'true'
-    needs: [ build, changes ]
+    needs: [build, changes]
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
