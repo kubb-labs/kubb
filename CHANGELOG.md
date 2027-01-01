@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.46.1 — Jan 1, 2027
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Fix the CommonJS build. With `require('@kubb/core')`, every `generate()` reported `pretty_ms.default is not a function`, and `run()` from `require('@kubb/cli')` failed the same way. Kubb now formats durations itself, so `pretty-ms` is no longer installed. ([#5289](https://github.com/kubb-labs/kubb/pull/5289), [`221f669`](https://github.com/kubb-labs/kubb/commit/221f6694ecec0e478ccda949d805ee348c27d4be))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Fix the CommonJS build. With `require('@kubb/core')`, every `generate()` reported `pretty_ms.default is not a function`, and `run()` from `require('@kubb/cli')` failed the same way. Kubb now formats durations itself, so `pretty-ms` is no longer installed. ([#5289](https://github.com/kubb-labs/kubb/pull/5289), [`221f669`](https://github.com/kubb-labs/kubb/commit/221f6694ecec0e478ccda949d805ee348c27d4be))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.46.0 — Jan 1, 2027
 
 ### @kubb/core
