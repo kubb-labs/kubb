@@ -33,9 +33,7 @@
       // The project's packages are installed with npm on the sandbox disk by build.sh, never here.
       "sandbox": { "ignoreDependencies": ["@kubb/studio", "kubb"] },
       // `kubb studio build` loads @kubb/build at run time, from the project. The CLI imports only its types.
-      // The bundled @internals/utils imports pretty-ms, which stays external in the build.
-      "packages/cli": { "ignoreDependencies": ["@kubb/build", "pretty-ms"] },
-      "packages/core": { "ignoreDependencies": ["pretty-ms"] },
+      "packages/cli": { "ignoreDependencies": ["@kubb/build"] },
       // Tests stub these with vi.mock, so they are never installed here.
       "packages/studio": { "ignoreDependencies": ["@kubb/plugin-react-query", "@kubb/plugin-ts", "@kubb/plugin-zod"] }
     }
