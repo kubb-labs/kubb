@@ -62,7 +62,7 @@ jobs:
 
       - &setup
         name: Setup Tools
-        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
 

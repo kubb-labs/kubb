@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
           cache: 'false'
@@ -50,7 +50,7 @@ jobs:
 
       - name: Release
         id: release
-        uses: kubb-labs/config/.github/actions/release@b030417a91450b224153c9920c4e87ac9873827c
+        uses: kubb-labs/config/.github/actions/release@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version-script: pnpm run release:version
@@ -99,7 +99,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
           cache: 'false'
@@ -110,7 +110,7 @@ jobs:
       # the same version number across a dozen separate pages.
       - name: Promote
         id: promote
-        uses: kubb-labs/config/.github/actions/promote@b030417a91450b224153c9920c4e87ac9873827c
+        uses: kubb-labs/config/.github/actions/promote@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           staged-packages: ${{ needs.release.outputs.staged_packages }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
