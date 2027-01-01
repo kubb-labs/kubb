@@ -152,6 +152,7 @@ Every command reads these:
 | `KUBB_DISABLE_TELEMETRY`, `DO_NOT_TRACK` | `1` or `true`                  | Turns off telemetry and its notice                                                                             |
 | `KUBB_TELEMETRY_DEBUG`                   | `1` or `true`                  | Prints the [telemetry](/docs/6.x/reference/telemetry#see-what-is-sent) payload to stderr, and sends nothing    |
 | `KUBB_DEBUG`                             | `1` or `true`                  | Adds source maps to stack traces, and slows startup                                                            |
+| `NODE_DISABLE_COMPILE_CACHE`             | `1`                            | Stops Node.js from keeping compiled code in the temp folder, which makes later runs start faster               |
 | `CI`                                     | Any but `false` or `0`         | [Plain output](/docs/6.x/reference/commands/generate#plain-output), no update check, no Studio browser pairing |
 | `KUBB_HOME`                              | A folder, `~/.kubb` by default | Holds update checks, the telemetry setting, and Studio credentials, state, and log                             |
 
