@@ -27,6 +27,7 @@ Every project needs [Node.js 24 or later](#update-node). Look for what else you 
 | `kubb-lock.json`, `--check`, `--force`          | The flags fail                                  | [Lockfile](#lockfile)                           |
 | `security` or `KUBB_REGISTRY`                   | `security` fails, **no error** for the variable | [Security](#security)                           |
 | The Docker runner                               | **No error**, old variables ignored             | [Docker runner](#docker-runner)                 |
+| `unplugin-kubb/vite` or another bundler import  | Fails                                           | [Build tool plugins](#build-tool-plugins)       |
 | `createKubb` in a script or test                | `build()` and `safeBuild()` fail                | [Run a build from code](#run-a-build-from-code) |
 | `kubb.hooks.hook()` or `@kubb/studio`           | **Type error**, `kubb.hooks` is removed         | [Hooks](#hooks)                                 |
 | Your own plugin, adapter, or code in the config | Removed APIs fail                               | [Plugin authors](#plugin-authors)               |
@@ -259,6 +260,17 @@ These exports have no replacement: `createHarness`, `Harness`, `defaultSecurity`
 
 The runner also reads files and hosts it refused in v5. See [Security](#security).
 
+## Build tool plugins {#build-tool-plugins}
+
+The bundler imports of `unplugin-kubb` are removed. Use the same import from `kubb`, such as [`kubb/vite`](/docs/6.x/integrations/build-tools):
+
+```diff
+- import kubb from 'unplugin-kubb/vite'
++ import kubb from 'kubb/vite'
+```
+
+The oldest supported Rollup is now 3.1, and the oldest esbuild is 0.13.
+
 ## Run a build from code {#run-a-build-from-code}
 
 `generate()` is the one way to run a build, and it throws when the run fails:
@@ -294,7 +306,6 @@ The runner also reads files and hosts it refused in v5. See [Security](#security
 - In v5, a failed `generate()` returned `success: false`. It now throws an `AggregateError` of `Diagnostics.Error` entries.
 - Unlike `build()`, `generate()` also formats, lints, and runs `output.postGenerate`, unless `output.write` is `false`.
 - `unplugin-kubb` no longer exports `applyDefaults`. Use `defineConfig` from `kubb/config`.
-- The bundler imports of `unplugin-kubb`, such as `unplugin-kubb/vite`, are removed. Use the same import from `kubb`, such as [`kubb/vite`](/docs/6.x/integrations/build-tools).
 - `safeBuild()` threw when Kubb refused a plugin, such as one that needs a newer Kubb. `generate({ throwOnError: false })` returns that in `diagnostics`.
 
 ::collapsible{name="other exports removed from @kubb/core"}
