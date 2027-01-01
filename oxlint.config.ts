@@ -26,7 +26,6 @@ const rootFiles: Record<string, string> = {
   '@kubb/ast': 'ast',
   '@kubb/renderer-jsx': 'jsx-runtime|jsx-dev-runtime|render-jsx|kubb-react-element',
   '@kubb/studio': 'protocol',
-  'unplugin-kubb': 'astro|esbuild|farm|nuxt|rolldown|rollup|rspack|vite|webpack',
   kubb: 'astro|esbuild|farm|nuxt|rolldown|rollup|rspack|vite|webpack|config|jsx|kit',
 }
 

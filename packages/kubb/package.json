@@ -157,6 +157,18 @@
     "vite": "^8.4.6",
     "webpack": "^5.114.5"
   },
+  "peerDependencies": {
+    "@nuxt/kit": "^3.14.0 || ^4 || ^5.0.0-0",
+    "@nuxt/schema": "^3.14.0 || ^4 || ^5.0.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@nuxt/kit": {
+      "optional": true
+    },
+    "@nuxt/schema": {
+      "optional": true
+    }
+  },
   "preferGlobal": true,
   "engines": {
     "node": ">=24"

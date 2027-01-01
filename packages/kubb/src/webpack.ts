@@ -1,1 +1,5 @@
-export { default } from 'unplugin-kubb/webpack'
+import { unplugin } from 'unplugin-kubb'
+
+const plugin: (typeof unplugin)['webpack'] = unplugin.webpack
+
+export default plugin
