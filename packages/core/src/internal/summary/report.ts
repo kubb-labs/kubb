@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve } from 'node:path'
-import { Diagnostics } from '../../index.ts'
+import { Diagnostics } from '../../diagnostics/diagnostics.ts'
 import type { ChangedFile, GenerationResult, Versions } from '../generation/generation-result.ts'
 
 /**

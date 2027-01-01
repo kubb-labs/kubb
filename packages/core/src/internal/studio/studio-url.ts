@@ -1,5 +1,5 @@
 import { isLoopbackHost, isSecureUrl } from '@internals/utils'
-import { Diagnostics } from '../../index.ts'
+import { Diagnostics } from '../../diagnostics/diagnostics.ts'
 
 /**
  * Hosted Kubb Studio URL, used when a host passes none.

@@ -218,6 +218,19 @@ export default defineConfig({
       ],
       ['packages/core/src/internal/**'],
     ),
+    // Every `kubb` command loads `internal/terminal`. A value from `index.ts` would load the whole engine and the TypeScript parser with it.
+    ...restrictImports(
+      ['packages/core/src/internal/**'],
+      [
+        ...packagePatterns('@kubb/core'),
+        {
+          regex: String.raw`^(\.\./)+index\.ts$`,
+          allowTypeImports: true,
+          message: 'Import the value from the file that declares it. index.ts loads the whole engine, which slows down every kubb command.',
+        },
+      ],
+      testFiles,
+    ),
     // KUB-287: the steps that read a parsed document work on plain data, so a port can replace
     // the loader (upgrade and validate) alone.
     ...restrictImports(

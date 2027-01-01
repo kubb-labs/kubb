@@ -3,7 +3,8 @@ import { styleText } from 'node:util'
 import { defined, read } from '@internals/utils'
 import { positionInSpec } from '../../../diagnostics/spec-position.ts'
 import type { Adapter, Diagnostic, DiagnosticLocation, DiagnosticPosition, ProblemDiagnostic } from '../../../index.ts'
-import { Diagnostics, getInputKind } from '../../../index.ts'
+import { Diagnostics } from '../../../diagnostics/diagnostics.ts'
+import { getInputKind } from '../../../input/input.ts'
 
 /**
  * A location in source text, with a terminal code frame that underlines it.

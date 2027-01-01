@@ -2,7 +2,7 @@ import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
 import { isAgent } from '@kubb/core/internal/terminal'
-import { isOutdated } from '../registry/registry.ts'
+import { isOutdated } from './is-outdated.ts'
 import { getLatestVersion } from './latest-version.ts'
 
 /** How long a command waits for the update check after it ends. The stored answer comes back at once. */

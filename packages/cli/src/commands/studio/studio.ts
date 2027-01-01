@@ -1,5 +1,4 @@
 import { exitCode } from '@kubb/core/internal/terminal'
-import { Diagnostics } from '@kubb/core'
 import { define } from 'gunshi'
 import { version } from '../../../package.json'
 
@@ -35,6 +34,8 @@ export async function loadStudio({
   } catch (error) {
     if (!isMissing(error)) throw error
 
+    // The root help loads this file, so core loads only for this message.
+    const { Diagnostics } = await import('@kubb/core')
     const message = `Missing dependency: ${PACKAGE_NAME}. \`kubb studio\` needs it.`
     const help = `Add ${PACKAGE_NAME} as a devDependency: npm i -D ${PACKAGE_NAME}@${version}`
     // The shape of the errors gunshi prints with `--json`, since it never gets to run the command.

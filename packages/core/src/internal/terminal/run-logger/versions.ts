@@ -1,4 +1,4 @@
-import { readInstalledPackages } from '../../../index.ts'
+import { readInstalledPackages } from '../../../manifest/installed-packages.ts'
 import { BUNDLED_PACKAGES } from '../../config/kubb-package.ts'
 import type { Versions } from '../../generation/generation-result.ts'
 

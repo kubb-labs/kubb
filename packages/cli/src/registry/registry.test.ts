@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Diagnostics, isRegistryEntry } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
-import { fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
+import { fetchRegistryIndex, inDependencyOrder, summarize, toRegistryId } from './registry.ts'
 import { registryEntry } from './testing.ts'
 
 describe('toRegistryId', () => {
@@ -53,17 +53,6 @@ describe('inDependencyOrder', () => {
     },
   ])('puts a plugin $label, and keeps the order of unrelated ids', ({ dependentsFirst, ids, expected }) => {
     expect(inDependencyOrder({ ids, entries, dependentsFirst })).toStrictEqual(expected)
-  })
-})
-
-describe('isOutdated', () => {
-  it('compares semver, treats an unknown installed version as outdated, and an invalid latest as not newer', () => {
-    expect([
-      isOutdated({ installed: '1.9.0', latest: '1.10.0' }),
-      isOutdated({ installed: '1.10.0', latest: '1.10.0' }),
-      isOutdated({ installed: undefined, latest: '1.0.0' }),
-      isOutdated({ installed: '1.0.0', latest: 'latest' }),
-    ]).toStrictEqual([true, false, true, false])
   })
 })
 

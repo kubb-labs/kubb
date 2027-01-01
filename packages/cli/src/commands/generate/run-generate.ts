@@ -29,7 +29,7 @@ import { formatMs, getElapsedMs, isKeyOf, loadModule, pluralize, settled } from 
 import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, eventName, getInputKind, type SerializedDiagnostic } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/banner.ts'
-import { isOutdated } from '../../registry/registry.ts'
+import { isOutdated } from '../../version-check/is-outdated.ts'
 import { getLatestVersion } from '../../version-check/latest-version.ts'
 import { startWatcher } from './watcher.ts'
 

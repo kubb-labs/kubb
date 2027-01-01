@@ -1,5 +1,5 @@
 import { formatMs, pluralize } from '@internals/utils'
-import { Diagnostics } from '../../index.ts'
+import { Diagnostics } from '../../diagnostics/diagnostics.ts'
 import type { GenerationResult } from '../generation/generation-result.ts'
 import { buildReport, type Report } from './report.ts'
 import { displayPath } from './format-summary.ts'

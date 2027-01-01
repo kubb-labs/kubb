@@ -1,7 +1,8 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { findConfigFile, loadConfigFile, CONFIG_EXTENSIONS, type LoadModule } from './config-file.ts'
-import { type CLIOptions, type Config, Diagnostics } from '../../index.ts'
+import { Diagnostics } from '../../diagnostics/diagnostics.ts'
+import type { CLIOptions, Config } from '../../index.ts'
 import { toError } from '@internals/utils'
 
 export type LoadConfigsOptions = {
