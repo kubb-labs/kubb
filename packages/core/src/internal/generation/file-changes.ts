@@ -2,7 +2,8 @@ import { hash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { listAllFiles, readIfExists, toPosixPath } from '@internals/utils'
-import { type Config, hasOutputPasses, type Run } from '../../index.ts'
+import { hasOutputPasses } from '../../output/run-output-passes.ts'
+import type { Config, Run } from '../../index.ts'
 import type { ChangedFile } from './generation-result.ts'
 
 /**

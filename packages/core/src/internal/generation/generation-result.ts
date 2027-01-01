@@ -1,4 +1,6 @@
-import { type Config, type Diagnostic, type DiagnosticPosition, Diagnostics, eventName, type RunEvent } from '../../index.ts'
+import { Diagnostics } from '../../diagnostics/diagnostics.ts'
+import { eventName } from '../../run/events.ts'
+import type { Config, Diagnostic, DiagnosticPosition, RunEvent } from '../../index.ts'
 
 /**
  * What a run did to one generated file.

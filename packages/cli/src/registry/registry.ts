@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util'
 import { defined, describeFetchFailure, getErrorMessage, isRecord, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
-import { difference, isLessThan, isValid } from 'verkit'
+import { difference, isValid } from 'verkit'
 
 /** Where Kubb lists its extensions. */
 export const REGISTRY_URL = 'https://kubb.dev/registry'
@@ -165,15 +165,6 @@ export function incompatibility(manifest: ExtensionManifest): string | undefined
   } catch (error) {
     return getErrorMessage(error)
   }
-}
-
-/**
- * Whether `latest` is newer than `installed`. An unknown installed version counts as outdated, and an
- * invalid `latest` never does.
- */
-export function isOutdated({ installed, latest }: { installed: string | undefined; latest: string }): boolean {
-  if (!isValid(latest)) return false
-  return !installed || !isValid(installed) || isLessThan(installed, latest)
 }
 
 /** `major`, `minor`, or `patch` from `installed` to `latest`, or `undefined` when either is unknown or invalid. */

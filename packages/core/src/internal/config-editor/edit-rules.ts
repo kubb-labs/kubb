@@ -1,5 +1,6 @@
 import path from 'node:path'
-import { type ExtensionKind, isPackageName } from '../../index.ts'
+import { isPackageName } from '../../manifest/manifest.ts'
+import type { ExtensionKind } from '../../index.ts'
 import { camelCase } from '@internals/utils'
 import { formatters, linters } from '../../output/output-tools.ts'
 import { extensionKinds, type InstalledExtensions, type OptionValue } from './config-edit.ts'

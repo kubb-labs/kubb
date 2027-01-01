@@ -7,20 +7,11 @@ import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
 import { createReport, createSummary } from '../../ui/command-summary.ts'
 import type { CommandResult, Report, Summary, SummaryStatus } from '../../ui/command-summary.ts'
-import {
-  bumpOf,
-  byShortId,
-  extensionOption,
-  fetchRegistryIndex,
-  incompatibility,
-  installSpec,
-  isOutdated,
-  toRegistryId,
-  toShortId,
-} from '../../registry/registry.ts'
+import { bumpOf, byShortId, extensionOption, fetchRegistryIndex, incompatibility, installSpec, toRegistryId, toShortId } from '../../registry/registry.ts'
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager } from '../../package-manager/package-manager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../../package-manager/runtime-dependencies.ts'
+import { isOutdated } from '../../version-check/is-outdated.ts'
 
 export type UpdateOptions = {
   /**
