@@ -138,35 +138,39 @@ for await (const { success, kubb } of createKubb(configs).generate()) {
 
 ## `Diagnostics` {#diagnostics}
 
-`Diagnostics` from `kubb/kit` creates and narrows build problems. [Diagnostics](/docs/6.x/reference/diagnostics) lists every code. A problem has:
+`Diagnostics` from `kubb/kit` reports build problems. [Diagnostics](/docs/6.x/reference/diagnostics) lists every code. A problem has:
 
 - Always: `code`, `severity` (`error`, `warning`, or `info`), and `message`.
 - Sometimes: the `plugin` that produced it, `location`, `help`, `issues` URL, and the thrown error as `cause`.
 
-| Member                      | Does                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------ |
-| `Diagnostics.Error`         | Error class that carries a problem                                                         |
-| `Diagnostics.code`          | The code catalog, such as `Diagnostics.code.refNotFound`                                   |
-| `Diagnostics.report`        | Adds a diagnostic to the running build, or returns `false` outside one                     |
-| `Diagnostics.from`          | Turns a thrown value into a problem, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`     |
-| `Diagnostics.hasError`      | `true` when any diagnostic has `severity: 'error'`                                         |
-| `Diagnostics.errors`        | Returns the problems with `severity: 'error'`                                              |
-| `Diagnostics.isProblem`     | Narrows to the `problem` kind                                                              |
-| `Diagnostics.isPerformance` | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds            |
-| `Diagnostics.count`         | Counts errors, warnings, and infos                                                         |
-| `Diagnostics.explain`       | Returns a code's `title`, `cause`, and `fix`, or `undefined` for an unregistered code      |
-| `Diagnostics.docsUrl`       | Returns a code's kubb.dev URL                                                              |
-| `Diagnostics.register`      | Adds your own codes to `Diagnostics.code`, each with a `code`, `title`, `cause`, and `fix` |
+| Member                                 | Does                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Diagnostics.warn(message, options?)`  | Reports a warning                                                                          |
+| `Diagnostics.info(message, options?)`  | Reports a note                                                                             |
+| `Diagnostics.error(message, options?)` | Reports an error and continues. The build fails at the end                                 |
+| `Diagnostics.Error`                    | The class to throw, which stops the plugin right away                                      |
+| `Diagnostics.code`                     | The code catalog, such as `Diagnostics.code.refNotFound`                                   |
+| `Diagnostics.report`                   | Reports a whole problem object, or returns `false` outside a build                         |
+| `Diagnostics.hasError`                 | `true` when any diagnostic has `severity: 'error'`                                         |
+| `Diagnostics.register`                 | Adds your own codes to `Diagnostics.code`, each with a `code`, `title`, `cause`, and `fix` |
+| `Diagnostics.isError`                  | `true` for a `Diagnostics.Error`, also one from another copy of Kubb                       |
+| `Diagnostics.from`                     | Turns a thrown value into a problem, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`     |
+| `Diagnostics.errors`                   | Returns the problems with `severity: 'error'`                                              |
+| `Diagnostics.isProblem`                | Narrows to the `problem` kind                                                              |
+| `Diagnostics.isPerformance`            | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds            |
+| `Diagnostics.count`                    | Counts errors, warnings, and infos                                                         |
+| `Diagnostics.explain`                  | Returns a code's `title`, `cause`, and `fix`, or `undefined` for an unregistered code      |
+| `Diagnostics.docsUrl`                  | Returns a code's kubb.dev URL                                                              |
 
 Type your own codes in `Kubb.DiagnosticRegistry`.
 
-Throw a `Diagnostics.Error`, not an `Error`, to give a stable code, severity, and location:
+A message is enough, and Kubb adds the name of the plugin. The optional `options` are `code`, `help`, `location`, and `cause`:
 
-```typescript [adapter.ts]
-throw new Diagnostics.Error({
+```typescript [template.ts]
+Diagnostics.warn('The enum "Status" has no values.')
+
+throw new Diagnostics.Error('Could not find a definition for #/components/schemas/Pet.', {
   code: Diagnostics.code.refNotFound,
-  severity: 'error',
-  message: 'Could not find a definition for #/components/schemas/Pet.',
   location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
 })
 ```
