@@ -152,17 +152,24 @@ The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:ho
 
 ## @kubb/kit {#kubb-kit}
 
-| Deprecated                     | Use instead                             |
-| ------------------------------ | --------------------------------------- |
-| `createPrinter`                | `definePrinter`                         |
-| `definePlugin`                 | `defineExtension` with `kind: 'plugin'` |
-| `defineGenerator`, `Generator` | `defineTemplate`, `Template`            |
-| `GeneratorContext`             | `TemplateContext`                       |
-| `macroSimplifyUnion`           | `macroDedupeUnion`                      |
-| `camelCase`, `pascalCase`      | `casing.camel`, `casing.pascal`         |
-| `extractRefName`               | `ast.ref.getName`                       |
-| `syncSchemaRef`                | `ast.ref.mergeSchema`                   |
-| `isStringType`                 | `ast.schema.is(node, 'string')`         |
+| Deprecated                                | Use instead                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `createPrinter`                           | `definePrinter`                                                                                               |
+| `definePlugin`                            | `defineExtension` with `kind: 'plugin'`                                                                       |
+| `defineGenerator`, `Generator`            | `defineTemplate`, `Template`                                                                                  |
+| `GeneratorContext`                        | `TemplateContext`                                                                                             |
+| `macroSimplifyUnion`                      | `macroDedupeUnion`                                                                                            |
+| `camelCase`, `pascalCase`                 | `casing.camel`, `casing.pascal`                                                                               |
+| `extractRefName`                          | `ast.ref.getName`                                                                                             |
+| `syncSchemaRef`                           | `ast.ref.mergeSchema`                                                                                         |
+| `isStringType`                            | `ast.schema.is(node, 'string')`                                                                               |
+| `createRenamer`, `Renamer`                | Nothing for the names of a resolver, which are unique in a file already. Keep your own `Set` for other names. |
+| `text.dedent`                             | Nothing. Kubb removes common leading whitespace when it prints a file.                                        |
+| `isExtensionManifest`, `manifestProblems` | Nothing. The Kubb CLI and the registry check a manifest.                                                      |
+| `provides` in the plugin parts            | [The name of the plugin](#provides)                                                                           |
+| `ctx.plugins`                             | `ctx.getPlugin(name)`, or `ctx.config.plugins` for the list                                                   |
+| `ctx.error()`                             | Throw a `Diagnostics.Error`, or call [`Diagnostics.report`](/docs/5.x/reference/kit/engine) to continue       |
+| `ctx.info()`                              | `Diagnostics.report` with `severity: 'info'`                                                                  |
 
 v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime without a printer, so check it first.
 
@@ -182,7 +189,7 @@ Kubb reads a returned object as parts when it has `options`, `templates`, or `fi
 | `addTemplate(template, { renderer })`                   | `templates: [template]`, with a template that returns JSX or `FileNode`s                                 |
 | `renderer` on a generator                               | The same                                                                                                 |
 | `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates) |
-| `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                  |
+| `provide(name, factory, { priority })`                  | [The name of the plugin](#provides)                                                                      |
 | `injectFile(file)`                                      | `files: [file]`                                                                                          |
 
 ```diff [plugin-example.ts]
@@ -202,23 +209,34 @@ Kubb reads a returned object as parts when it has `options`, `templates`, or `fi
 - `macros` adds to macros that `addMacro` added. `setMacros` replaced them.
 - The `kubb:plugin:setup` hook returns nothing, so move what it registers to `setup`.
 
+### Shared resolvers {#provides}
+
+`provides` lets a plugin offer its resolver under a shared name, such as `types`. Instead, the plugin that reads the resolver picks the plugin and reads it by name:
+
+```diff [plugin-example.ts]
+- const types = ctx.from('types').resolver
++ const types = ctx.from(ctx.getPlugin('plugin-ts') ? 'plugin-ts' : 'plugin-example-types').resolver
+```
+
+`ctx.from(name)` returns the plugin's own resolver. When `provides` changed that resolver, make the same change in the plugin that reads it.
+
 ### Reading the build {#reading-the-build}
 
 Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context). These functions find the running plugin by themselves:
 
-| Deprecated                                                                | Use instead                                                                                                     |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `useKubb()`, `tryUseKubb()`                                               | The `ctx` argument. Pass it to a [helper](/docs/5.x/reference/kit/context#shared-helpers)                       |
-| `useConfig()`                                                             | `ctx.config`                                                                                                    |
-| `useOptions()`                                                            | The first argument of `setup`, or `ctx.options` in `kubb:plugin:setup`                                          |
-| `requirePlugin(name)`                                                     | `ctx.requirePlugin(name)`                                                                                       |
-| `getResolver(name)`                                                       | `ctx.getResolver(name)`, or the argument of `resolver` in [`provides`](/docs/5.x/reference/kit/plugins#provide) |
-| `memo(key, fn)`                                                           | `ctx.memo(key, fn)`                                                                                             |
-| `memo.get`, `memo.set`, `memo.has`                                        | `ctx.memo.get`, `ctx.memo.set`, `ctx.memo.has`                                                                  |
-| `file(node)`                                                              | `ctx.file(node)`                                                                                                |
-| `from(source)`                                                            | `ctx.from(source)`, also in the [printer factory](/docs/5.x/reference/kit/plugins#printer)                      |
-| `withContext(ctx, fn)`, `kubbContext`                                     | Nothing. A test calls [`render(node, ctx)`](/docs/5.x/reference/kit/context#in-tests)                           |
-| `this` in `setup`, a hook, a template's `render`, and the printer factory | The `ctx` argument                                                                                              |
+| Deprecated                                                                | Use instead                                                                                |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `useKubb()`, `tryUseKubb()`                                               | The `ctx` argument. Pass it to a [helper](/docs/5.x/reference/kit/context#shared-helpers)  |
+| `useConfig()`                                                             | `ctx.config`                                                                               |
+| `useOptions()`                                                            | The first argument of `setup`, or `ctx.options` in `kubb:plugin:setup`                     |
+| `requirePlugin(name)`                                                     | `ctx.requirePlugin(name)`                                                                  |
+| `getResolver(name)`                                                       | `ctx.getResolver(name)`                                                                    |
+| `memo(key, fn)`                                                           | `ctx.memo(key, fn)`                                                                        |
+| `memo.get`, `memo.set`, `memo.has`                                        | `ctx.memo.get`, `ctx.memo.set`, `ctx.memo.has`                                             |
+| `file(node)`                                                              | `ctx.file(node)`                                                                           |
+| `from(source)`                                                            | `ctx.from(source)`, also in the [printer factory](/docs/5.x/reference/kit/plugins#printer) |
+| `withContext(ctx, fn)`, `kubbContext`                                     | Nothing. A test calls [`render(node, ctx)`](/docs/5.x/reference/kit/context#in-tests)      |
+| `this` in `setup`, a hook, a template's `render`, and the printer factory | The `ctx` argument                                                                         |
 
 ```diff [resolveClientOperation.ts]
 - import { useKubb } from 'kubb/kit'
@@ -322,13 +340,17 @@ In v6 every operation has a `method` and a `path`, so a template can read them w
 
 ## Other packages {#other-packages}
 
-| Package              | Deprecated                                                | Use instead                                                                  |
-| -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `@kubb/renderer-jsx` | `jsxRenderer`, `JsxRenderer` type                         | `renderJsx(element)`, which returns the files                                |
-| `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component                                     |
-| `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                       |
-| `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                 |
-| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                              |
-| `@kubb/kit`          | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                              |
-| `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                        |
-| Every plugin         | A list in the `resolver` option                           | `Resolver.merge(ownResolver, ...list)`, with the plugin's own resolver first |
+| Package              | Deprecated                                                | Use instead                                                                            |
+| -------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `@kubb/renderer-jsx` | `jsxRenderer`, `JsxRenderer` type                         | `renderJsx(element)`, which returns the files                                          |
+| `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component                                               |
+| `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                                 |
+| `@kubb/renderer-jsx` | `Jsx`                                                     | The same string in `Function` or `Raw`, without `Jsx`                                  |
+| `@kubb/ast`          | `JsxNode`, `createJsx`                                    | `TextNode`, `createText`                                                               |
+| `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                           |
+| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                                        |
+| `@kubb/kit`          | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                                        |
+| `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                                  |
+| `unplugin-kubb`      | `unplugin-kubb/vite` and the other bundler imports        | The same import from `kubb`, such as [`kubb/vite`](/docs/5.x/integrations/build-tools) |
+| `unplugin-kubb`      | `applyDefaults`                                           | `defineConfig` from `kubb/config`                                                      |
+| Every plugin         | A list in the `resolver` option                           | `Resolver.merge(ownResolver, ...list)`, with the plugin's own resolver first           |

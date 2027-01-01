@@ -92,7 +92,7 @@ export const pluginManifest = defineExtension({
 
 - A returned file merges into a file with the same path.
 - Plugins finalize in plugin order, so a later plugin sees the files an earlier one returned.
-- `ctx.plugins` lists every plugin of the build with its resolved options.
+- `ctx.getPlugin(name)` returns another plugin of the build with its resolved options.
 - When it throws, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/5.x/reference/diagnostics#kubb-plugin-failed) for its plugin, and the other plugins still write their files.
 - In v5, the barrels of `pluginBarrel()` leave out a file that `finalize` returns. In v6 they include it.
 
@@ -170,6 +170,8 @@ Type the constant with `satisfies`: `export const pluginZodName = 'plugin-zod' s
 ## Less common cases {#less-common-cases}
 
 ### Provide {#provide}
+
+Deprecated, removed in Kubb v6. [Read the plugin by its name](/docs/5.x/reference/deprecations#provides) instead.
 
 The `provides` part offers a resolver under a shared name, which a template reads with [`ctx.from(name)`](/docs/5.x/reference/kit/templates#from) without naming its plugin: `{ options, provides: { types: { resolver: (own) => own } } }`.
 

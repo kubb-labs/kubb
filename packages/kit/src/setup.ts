@@ -77,6 +77,8 @@ type Parts<TFactory extends CorePluginType> = {
   templates?: Entry<ReadonlyArray<Entry<Template<KitPluginType<TFactory>>>>>
   /**
    * Resolvers other plugins read by a shared name, such as `ctx.from('types')`, without naming this plugin.
+   *
+   * @deprecated Let the plugin that reads the resolver pick the plugin, and pass its name to `ctx.from()`. Removed in Kubb v6.
    */
   provides?: Entry<{ [TName in ProvideName]?: Entry<ProvidedPart<Kubb.ProvideRegistry[TName], ResolverOf<TFactory>>> }>
   /**

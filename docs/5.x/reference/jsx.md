@@ -239,6 +239,8 @@ A type alias or an interface, with the children as the type. Barrels re-export i
 
 #### `Jsx` {#jsx-component}
 
+Deprecated, [removed in Kubb v6](/docs/5.x/reference/deprecations#other-packages). Put the string in `Function` or `Raw` without `Jsx`.
+
 Embeds one plain JSX string as is, fragments included, such as a component body in a `Function`.
 
 ```tsx

@@ -1,6 +1,7 @@
 import type { UnpluginKubbOptions } from './unpluginFactory.ts'
 import vitePlugin from './vite.ts'
 
+/** @deprecated Import `kubb/astro` instead. Removed in Kubb v6. */
 export default (options: UnpluginKubbOptions) => ({
   name: 'unplugin-kubb',
   hooks: {

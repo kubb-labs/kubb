@@ -7,18 +7,22 @@ export {
   addTemplate,
   camelCase,
   createPrinter,
+  createRenamer,
   defineGenerator,
   extractRefName,
   file,
   from,
   getResolver,
   injectFile,
+  isExtensionManifest,
   isStringType,
   kubbContext,
   macroSimplifyUnion,
+  manifestProblems,
   memo,
   pascalCase,
   provide,
+  Renamer,
   requirePlugin,
   setMacros,
   setOptions,
@@ -34,7 +38,6 @@ export {
 export type { Generator, GeneratorContext } from './deprecated.ts'
 export { defineMacro, definePrinter } from './authoring.ts'
 export { Url } from './url.ts'
-export { createRenamer, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
 export { macroDedupeUnion } from './macros/macroDedupeUnion.ts'
 export { enumPrimitive, macroDiscriminatorEnum } from './macros/macroDiscriminatorEnum.ts'
@@ -58,8 +61,6 @@ export {
   fsStorage,
   Harness,
   Hookable,
-  isExtensionManifest,
-  manifestProblems,
   memoryStorage,
   print,
 } from '@kubb/core'
