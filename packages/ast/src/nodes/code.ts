@@ -231,6 +231,8 @@ export type BreakNode = BaseNode & {
  * createJsx('<>\n  <a href={href}>Open</a>\n</>')
  * // { kind: 'Jsx', value: '<>\n  <a href={href}>Open</a>\n</>' }
  * ```
+ *
+ * @deprecated Use a `TextNode`. Removed in Kubb v6.
  */
 export type JsxNode = BaseNode & {
   kind: 'Jsx'
@@ -326,6 +328,8 @@ export function createBreak(): BreakNode {
  * createJsx('<>\n  <a href={href}>Open</a>\n</>')
  * // { kind: 'Jsx', value: '<>\n  <a href={href}>Open</a>\n</>' }
  * ```
+ *
+ * @deprecated Use `createText`. Removed in Kubb v6.
  */
 export function createJsx(value: string): JsxNode {
   return { kind: nodeKinds.jsx, value }

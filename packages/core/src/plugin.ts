@@ -414,7 +414,11 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   getPlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
   requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
-  /** Every plugin of the build, in the order they run, each with its resolved options. */
+  /**
+   * Every plugin of the build, in the order they run, each with its resolved options.
+   *
+   * @deprecated Use `getPlugin(name)`, or `config.plugins` for the list. Removed in Kubb v6.
+   */
   plugins: ReadonlyArray<NormalizedPlugin>
   /** Add files only if they don't exist. */
   addFile: (...file: Array<FileNode>) => Promise<void>
@@ -445,11 +449,15 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * Report an error. Collected as an `error` diagnostic attributed to the current
    * plugin, which fails the build. A `Diagnostics.Error` keeps its own code, help, and location.
    * Pass `options` to set them for a plain message or error.
+   *
+   * @deprecated Throw a `Diagnostics.Error`, or call `Diagnostics.report` to continue. Removed in Kubb v6.
    */
   error: (error: string | Error, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /**
    * Report an informational message. Collected as an `info` diagnostic attributed to
    * the current plugin. Pass `options` to set the `code`, the `help` text, or the source `location`.
+   *
+   * @deprecated Use `Diagnostics.report` with `severity: 'info'`. Removed in Kubb v6.
    */
   info: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /** The configured adapter instance. */

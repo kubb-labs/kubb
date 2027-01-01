@@ -31,7 +31,7 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 | [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
 | [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                              |
 | [Context](/docs/5.x/reference/kit/context)               | `ctx`, `KitSetupContext`, `KitVisitContext`          |
-| [Extension manifest](/docs/5.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`         |
+| [Extension manifest](/docs/5.x/reference/kit/manifest)   | `kubb-extension.json`                                |
 | [Extension docs](/docs/5.x/reference/kit/extension-docs) | `docs/` folder                                       |
 
 ## Casing {#casing}
@@ -50,14 +50,16 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 
 `text` escapes and formats strings, so a quote or line break in a spec name cannot break the output.
 
-| Helper                        | Returns                                                               |
-| ----------------------------- | --------------------------------------------------------------------- |
-| `text.quote(value)`           | A single-quoted, escaped literal, or `''` for `null` and `undefined`. |
-| `text.indent({ text, unit })` | Each non-empty line indented by `unit`, two spaces by default.        |
-| `text.dedent(text)`           | `text` without common leading whitespace and surrounding blank lines. |
-| `text.unquote(text)`          | `text` without one matching pair of `"`, `'`, or `` ` `` around it.   |
+| Helper                        | Returns                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `text.quote(value)`           | A single-quoted, escaped literal, or `''` for `null` and `undefined`.             |
+| `text.indent({ text, unit })` | Each non-empty line indented by `unit`, two spaces by default.                    |
+| `text.dedent(text)`           | Deprecated. `text` without common leading whitespace and surrounding blank lines. |
+| `text.unquote(text)`          | `text` without one matching pair of `"`, `'`, or `` ` `` around it.               |
 
 ## Unique names {#renamer}
+
+Deprecated, [removed in Kubb v6](/docs/5.x/reference/deprecations#kubb-kit).
 
 `createRenamer()` hands out names that do not clash in one scope, adding 2, 3, and so on to a taken name.
 

@@ -8,6 +8,7 @@ import webpack from './webpack.ts'
 
 export type ModuleOptions = UnpluginKubbOptions
 
+/** @deprecated Import `kubb/nuxt` instead. Removed in Kubb v6. */
 export default defineNuxtModule<ModuleOptions>({
   meta: {
     name: 'nuxt-unplugin-kubb',

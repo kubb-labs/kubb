@@ -28,6 +28,8 @@ export type JsxProps = {
  *   <Jsx>{'return (\n  <>\n    <div>Hello</div>\n  </>\n)'}</Jsx>
  * </Function>
  * ```
+ *
+ * @deprecated Put the string in `Function` or `Raw` without `Jsx`. Removed in Kubb v6.
  */
 export function Jsx({ children }: JsxProps): KubbReactElement {
   return <kubb-jsx>{children}</kubb-jsx>

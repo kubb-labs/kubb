@@ -218,7 +218,7 @@ export const pluginExample = defineExtension({
 
 ## Manifest validation {#manifest-validation}
 
-Kubb skips an invalid manifest. In code, `isExtensionManifest(value)` from `kubb/kit` runs Kubb's checks, and `manifestProblems(manifest)` lists a well-formed manifest's option problems, invalid `runtimeDependencies` ranges, and `when` keys that are not options.
+Kubb skips an invalid manifest. In code, the [deprecated](/docs/5.x/reference/deprecations#kubb-kit) `isExtensionManifest(value)` from `kubb/kit` runs Kubb's checks, and `manifestProblems(manifest)` lists a well-formed manifest's option problems, invalid `runtimeDependencies` ranges, and `when` keys that are not options.
 
 | Reader                                              | Checks                                                                                                                                                                                                                      | On failure                                                                             |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |

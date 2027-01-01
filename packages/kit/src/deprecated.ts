@@ -1,4 +1,4 @@
-import { isSetupContext, type PossiblePromise, type memo as storeMemo } from '@internals/utils'
+import { createRenamer as utilsCreateRenamer, isSetupContext, type PossiblePromise, type memo as storeMemo, Renamer as UtilsRenamer } from '@internals/utils'
 import { ast, type FileNode, type Macro, type OperationNode, type OperationsNode, type SchemaNode, type UserFileNode } from '@kubb/ast'
 import {
   type AdapterFactory,
@@ -8,9 +8,11 @@ import {
   type createAdapter,
   Diagnostics,
   injectFile as coreInjectFile,
+  isExtensionManifest as coreIsExtensionManifest,
   type KubbContext,
   kubbContext as coreKubbContext,
   type KubbPluginSetupContext,
+  manifestProblems as coreManifestProblems,
   type Memo,
   memo as coreMemo,
   type MemoKey,
@@ -54,6 +56,21 @@ export const camelCase = camel
 
 /** @deprecated Use `casing.pascal`. Removed in Kubb v6. */
 export const pascalCase = pascal
+
+/** @deprecated Resolver names are unique in a file already. Keep your own `Set` for other names. Removed in Kubb v6. */
+export const createRenamer = utilsCreateRenamer
+
+/** @deprecated Resolver names are unique in a file already. Keep your own `Set` for other names. Removed in Kubb v6. */
+export const Renamer = UtilsRenamer
+
+/** @deprecated Resolver names are unique in a file already. Keep your own `Set` for other names. Removed in Kubb v6. */
+export type Renamer = UtilsRenamer
+
+/** @deprecated The Kubb CLI and the registry check a manifest. Removed in Kubb v6. */
+export const isExtensionManifest = coreIsExtensionManifest
+
+/** @deprecated The Kubb CLI and the registry check a manifest. Removed in Kubb v6. */
+export const manifestProblems = coreManifestProblems
 
 /** @deprecated Use `ast.ref.getName`. Removed in Kubb v6. */
 export const extractRefName = ast.ref.getName
