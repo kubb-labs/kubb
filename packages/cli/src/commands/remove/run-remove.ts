@@ -23,7 +23,9 @@ export type RemoveOptions = {
   yes: boolean
   uninstall: boolean
   dryRun?: boolean | undefined
-  /** Prints nothing and returns the result, for `--json`. */
+  /**
+   * Prints nothing and returns the result, for `--json`.
+   */
   json?: boolean | undefined
 }
 

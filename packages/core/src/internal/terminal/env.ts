@@ -31,10 +31,12 @@ export function isRichOutput(): boolean {
   return !captured && canUseTTY() && !isAgent()
 }
 
-/** A line a command logged while its output is captured. */
+/**
+ * A line a command logged while its output is captured.
+ */
 export type CapturedLine = { level: 'info' | 'warn' | 'error' | 'step'; message: string }
 
-let captured: Array<CapturedLine> | undefined
+let captured: Array<CapturedLine> | null = null
 
 /**
  * Stops the log helpers from printing for the rest of the process and returns the lines they log from now on.
@@ -46,14 +48,18 @@ export function captureOutput(): Array<CapturedLine> {
   return captured
 }
 
-/** The lines captured since {@link captureOutput}, or `undefined` while the log helpers print. */
-export function capturedOutput(): Array<CapturedLine> | undefined {
+/**
+ * The lines captured since {@link captureOutput}, or `null` while the log helpers print.
+ */
+export function capturedOutput(): Array<CapturedLine> | null {
   return captured
 }
 
-/** Prints again. For tests, which share one process. */
+/**
+ * Prints again. For tests, which share one process.
+ */
 export function releaseOutput(): void {
-  captured = undefined
+  captured = null
 }
 
 /**

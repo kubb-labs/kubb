@@ -116,7 +116,6 @@ export function startCommand({ command, yes, dryRun, json }: { command: string; 
   return { cwd: process.cwd(), report, summary }
 }
 
-/** The summary of one id: an outcome of its own in a run that prints JSON, and a block of its own after the first id otherwise. */
 function summaryOf({
   id,
   index,
@@ -198,7 +197,9 @@ export async function forEachId({
   ids: Array<string>
   entries: Array<RegistryEntry>
   summary: Summary
-  /** Set for a run that prints JSON: each id then records its outcome instead of printing it. */
+  /**
+   * Set for a run that prints JSON: each id then records its outcome instead of printing it.
+   */
   report?: Report | undefined
   step: (options: StepOptions) => Promise<StepResult>
 }): Promise<void> {

@@ -24,7 +24,7 @@ type CommandName = keyof typeof commandLoaders
 /** The commands that get `--dry-run` from the plugin. `generate` has its own, and any other command refuses the flag instead of running for real. */
 const DRY_RUN_COMMANDS = new Set<string>(['add', 'init', 'remove', 'update'] satisfies Array<CommandName>)
 
-/** The subcommand `@gunshi/plugin-completion` adds: `kubb complete <shell>` prints the completion script of a shell. */
+// The subcommand `@gunshi/plugin-completion` adds: `kubb complete <shell>` prints the completion script of a shell.
 const COMPLETE_COMMAND = 'complete'
 
 /** Flags that print the root help, which lists every subcommand. */
@@ -39,14 +39,13 @@ const JSON_FLAGS = new Set<string>(['--json', '--json=true'])
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
 const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, ...JSON_FLAGS])
 
-/**
- * The gunshi plugins of a run. `--dry-run` comes from a plugin on the commands that take it. The plugin that adds the
- * `complete` subcommand loads only for that command and for the root help, which lists it.
- */
+// `--dry-run` comes from a plugin on the commands that take it. The plugin that adds the `complete` subcommand loads
+// only for that command and for the root help, which lists it, so other commands start as fast as before.
 async function loadPlugins({ name, completion }: { name: string; completion: boolean }): Promise<Array<Plugin>> {
   const plugins: Array<Plugin> = []
   if (DRY_RUN_COMMANDS.has(name)) plugins.push(dryrun({ name: 'dry-run' }))
   if (completion) plugins.push((await import('./commands/complete/complete.ts')).completionPlugin())
+
   return plugins
 }
 

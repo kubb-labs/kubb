@@ -32,7 +32,9 @@ export type UpdateOptions = {
    */
   dryRun: boolean
   yes: boolean
-  /** Prints nothing and returns the result, for `--json`. */
+  /**
+   * Prints nothing and returns the result, for `--json`.
+   */
   json?: boolean | undefined
 }
 
@@ -154,13 +156,14 @@ type UpdateRun = Pick<UpdateOptions, 'ids' | 'dryRun' | 'yes'> & {
   cwd: string
   summary: Summary
   report: Report | undefined
-  /** Filled as packages install, so a failure can name what is already installed. */
+  /**
+   * Filled as packages install, so a failure can name what is already installed.
+   */
   installedPackages: Array<string>
 }
 
 type Changes = { report: Report | undefined; entries: Array<RegistryEntry>; current: CurrentVersion; status: SummaryStatus }
 
-/** Records one outcome for each version change, for a run that prints JSON. */
 function recordChanges({ report, entries, current, status }: Changes): void {
   for (const entry of entries) {
     const { package: name, version } = entry.artifact
@@ -171,8 +174,8 @@ function recordChanges({ report, entries, current, status }: Changes): void {
 
 type NoUpdates = Pick<UpdateRun, 'ids' | 'summary'> & { tracked: Array<RegistryEntry>; outdated: Array<RegistryEntry>; notUpdated: Array<string> }
 
-/** Ends a run that found nothing to install. A named id that did not update fails the command, so the outcome is not a success. */
 function summarizeNoUpdates({ ids, tracked, outdated, notUpdated, summary }: NoUpdates): void {
+  // A named id that did not update fails the command, so the outcome is not a success.
   summary(
     tracked.length ? noUpdatesTitle({ notUpdated, outdated }) : 'No installed extensions to update',
     outdated.length || notUpdated.length ? 'warning' : 'success',
@@ -180,19 +183,16 @@ function summarizeNoUpdates({ ids, tracked, outdated, notUpdated, summary }: NoU
   )
 }
 
-/** The closing line of a dry run. */
 function dryRunLine(count: number): string {
   return `Dry run: nothing was installed. Run kubb update to install ${count === 1 ? 'it' : 'them'}.`
 }
 
-/** The closing lines that name the runtime libraries to add by hand, after their install failed. */
 function runtimeHint({ runtime, runtimeFailed }: { runtime: Parameters<typeof toRuntimeSpecs>[0]; runtimeFailed: boolean }): Array<string> {
   return runtimeFailed ? ['', `Add ${toRuntimeSpecs(runtime).join(' ')} to your app's dependencies.`] : []
 }
 
 type Install = Pick<UpdateRun, 'cwd' | 'installedPackages'> & { selected: Array<RegistryEntry>; versions: Map<string, string | undefined> }
 
-/** Installs the selected extensions, then the runtime libraries their new versions list and the project lacks. */
 async function installUpdates({ selected, versions, cwd, installedPackages }: Install) {
   const installer = new Installer({ packageManager: await createPackageManager({ cwd }) })
   const names = selected.map(({ artifact }) => artifact.package).join(', ')
@@ -206,7 +206,6 @@ async function installUpdates({ selected, versions, cwd, installedPackages }: In
   return { installer, runtime, runtimeFailed }
 }
 
-/** Finds the updates, asks which to install, and installs them. Ends with the summary of what it did. */
 async function update({ ids, dryRun, yes, cwd, summary, report, installedPackages }: UpdateRun): Promise<void> {
   const wanted = new Set(ids.map(toRegistryId))
   const [entries, installed] = await withSpinner({
@@ -225,21 +224,22 @@ async function update({ ids, dryRun, yes, cwd, summary, report, installedPackage
 
   if (!proposals.length) {
     summarizeNoUpdates({ ids, tracked, outdated, notUpdated, summary })
+
     return
   }
 
   if (tracked.length) logVersions({ tracked, outdated, current })
-  const record = (changed: Array<RegistryEntry>, status: SummaryStatus) => recordChanges({ report, entries: changed, current, status })
-
   if (dryRun) {
-    record(proposals, 'planned')
+    recordChanges({ report, entries: proposals, current, status: 'planned' })
     summary('Updates available', 'planned', [dryRunLine(proposals.length)])
+
     return
   }
 
   const chosen = await chooseUpdates({ proposals, wanted, current, yes })
   if (clack.isCancel(chosen)) {
     summary('Update canceled', 'canceled', ['  No changes made'])
+
     return
   }
   const selected = proposals.filter((entry) => chosen.includes(entry.id))
@@ -247,16 +247,15 @@ async function update({ ids, dryRun, yes, cwd, summary, report, installedPackage
   const skipped = skippedLines({ proposals, selected })
   if (!selected.length) {
     summary('No updates installed', 'canceled', ['  No updates selected.', ...skipped])
+
     return
   }
 
   const { installer, runtime, runtimeFailed } = await installUpdates({ selected, versions, cwd, installedPackages })
 
-  record(selected, 'success')
-  record(
-    proposals.filter((entry) => !selected.includes(entry)),
-    'canceled',
-  )
+  const leftOut = proposals.filter((entry) => !selected.includes(entry))
+  recordChanges({ report, entries: selected, current, status: 'success' })
+  recordChanges({ report, entries: leftOut, current, status: 'canceled' })
   const namedFailed = notUpdated.length > 0
   summary(summaryTitle({ namedFailed, runtimeFailed }), namedFailed || runtimeFailed ? 'warning' : 'success', [
     `  Packages  ${installedPackages.length} installed with ${installer.packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,

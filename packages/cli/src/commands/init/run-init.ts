@@ -46,7 +46,9 @@ export type InitOptions = {
    * writes, and the first run are skipped.
    */
   dryRun: DryRunExtension
-  /** Prints nothing and returns the result, for `--json`. Needs `yes`. */
+  /**
+   * Prints nothing and returns the result, for `--json`. Needs `yes`.
+   */
   json?: boolean | undefined
 }
 
@@ -81,7 +83,9 @@ type Setup = {
   cwd: string
   yes: boolean
   dryRun: DryRunExtension
-  /** Set for a run that prints JSON: the closing line is then recorded instead of printed. */
+  /**
+   * Set for a run that prints JSON: the closing line is then recorded instead of printed.
+   */
   report?: Report | undefined
   packageManager: PackageManager
   choices: Choices
@@ -224,10 +228,19 @@ async function runFirstGeneration({
   } catch (error) {
     logError(error instanceof Error ? error.message : String(error))
     const message = `Kubb is set up, but the first run failed. Fix the error, then run ${generateCommand({ packageManager, script, watch: false })}.`
-    if (report) report.summary()('First run failed', 'warning', [message])
-    else if (yes) console.log(message)
-    else logOutro(styleText('yellow', message))
     process.exitCode = 1
+    if (report) {
+      report.summary()('First run failed', 'warning', [message])
+
+      return false
+    }
+    if (yes) {
+      console.log(message)
+
+      return false
+    }
+    logOutro(styleText('yellow', message))
+
     return false
   }
 }
@@ -248,6 +261,7 @@ async function applyChoices(setup: Setup & { runtime: () => Map<string, string>;
       `Plugins  ${choices.plugins.map((entry) => entry.artifact.package).join(', ') || 'none'}`,
       `Next  ${generateCommand({ packageManager, script, watch: false })}`,
     ])
+
     return
   }
   if (yes) {

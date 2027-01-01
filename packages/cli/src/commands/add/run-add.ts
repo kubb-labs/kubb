@@ -23,7 +23,9 @@ export type AddOptions = {
   yes: boolean
   install: boolean
   dryRun?: boolean | undefined
-  /** Prints nothing and returns the result, for `--json`. */
+  /**
+   * Prints nothing and returns the result, for `--json`.
+   */
   json?: boolean | undefined
 }
 
