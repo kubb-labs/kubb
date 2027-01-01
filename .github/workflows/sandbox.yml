@@ -30,6 +30,9 @@ on:
 
 permissions: {}
 
+# No cache at all. Caches are not signed, and browsers keep an uploaded sandbox for a year.
+cache-mode: none
+
 jobs:
   sandbox:
     name: Build and upload
@@ -52,7 +55,7 @@ jobs:
 
       # Unkernel runs its kernel on Node 24 or later.
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c # main
         with:
           node-version: 24
           cache: 'false'
