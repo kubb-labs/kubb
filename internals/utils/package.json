@@ -45,7 +45,6 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "pretty-ms": "catalog:",
     "tinyexec": "catalog:"
   },
   "engines": {

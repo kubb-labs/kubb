@@ -1,5 +1,4 @@
 import { styleText } from 'node:util'
-import dryrun from '@gunshi/plugin-dryrun'
 import { cli } from 'gunshi'
 import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
 import { readTelemetrySettings, writeTelemetrySettings } from './utils/telemetrySettings.ts'
@@ -65,6 +64,8 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
   let printedError: unknown
+  // Imported here, because `require` gives an ES module's default export as an object in the CommonJS build.
+  const { default: dryrun } = await import('@gunshi/plugin-dryrun')
   // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/studio) loads only then.
   await cli(args, generateCommand, {
     name: 'kubb',
