@@ -132,10 +132,10 @@ type PluginRun = {
  * Runs one hook of a plugin and adds its time to `run.elapsedMs`, also when the hook throws. The walk
  * takes turns between plugins, so one start time per plugin would count the other plugins too.
  */
-async function timeHook(run: Pick<PluginRun, 'elapsedMs'>, hook: () => unknown): Promise<void> {
+async function timeHook(run: Pick<PluginRun, 'plugin' | 'elapsedMs'>, hook: () => unknown): Promise<void> {
   const start = performance.now()
   try {
-    await hook()
+    await Diagnostics.reportAs(run.plugin.name, hook)
   } finally {
     run.elapsedMs += performance.now() - start
   }
@@ -444,15 +444,17 @@ export class Driver {
 
       try {
         // `this`, `ctx` and composables such as `setOptions()` read the same context, also after an `await` in setup.
-        await withContext(ctx, async () => {
-          // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
-          const returned = await plugin.setup?.call(ctx, ctx.options, ctx)
-          const options = returned ?? plugin.options
-          // Also when `setup` set nothing, so the hook and the next plugins read checked options with their defaults.
-          if (plugin.setup) plugin.options = normalizePluginOptions(options, plugin.name)
+        await Diagnostics.reportAs(plugin.name, () =>
+          withContext(ctx, async () => {
+            // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
+            const returned = await plugin.setup?.call(ctx, ctx.options, ctx)
+            const options = returned ?? plugin.options
+            // Also when `setup` set nothing, so the hook and the next plugins read checked options with their defaults.
+            if (plugin.setup) plugin.options = normalizePluginOptions(options, plugin.name)
 
-          await setupHook?.call(ctx, ctx)
-        })
+            await setupHook?.call(ctx, ctx)
+          }),
+        )
       } catch (caughtError) {
         // Attributed to the plugin, so the run summary counts it as a failed plugin.
         throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'plugin', extension: plugin }))

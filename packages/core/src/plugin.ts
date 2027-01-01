@@ -441,8 +441,7 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * plugin. It surfaces in the run summary but does not fail the build. Pass `options` to set
    * the `code`, the `help` text, or the source `location`.
    *
-   * @example
-   * `ctx.warn('Enum has no values', { help: 'Add values to the enum.', location: { kind: 'schema', pointer: '#/components/schemas/Status' } })`
+   * @deprecated Use `Diagnostics.warn(message, options)`. Removed in Kubb v6.
    */
   warn: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /**
@@ -450,14 +449,14 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * plugin, which fails the build. A `Diagnostics.Error` keeps its own code, help, and location.
    * Pass `options` to set them for a plain message or error.
    *
-   * @deprecated Throw a `Diagnostics.Error`, or call `Diagnostics.report` to continue. Removed in Kubb v6.
+   * @deprecated Use `Diagnostics.error(message, options)`, or throw a `Diagnostics.Error` to stop the plugin. Removed in Kubb v6.
    */
   error: (error: string | Error, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /**
    * Report an informational message. Collected as an `info` diagnostic attributed to
    * the current plugin. Pass `options` to set the `code`, the `help` text, or the source `location`.
    *
-   * @deprecated Use `Diagnostics.report` with `severity: 'info'`. Removed in Kubb v6.
+   * @deprecated Use `Diagnostics.info(message, options)`. Removed in Kubb v6.
    */
   info: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /** The configured adapter instance. */

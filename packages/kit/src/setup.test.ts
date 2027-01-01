@@ -61,6 +61,40 @@ function toFile(path: string) {
 }
 
 describe('setup of a plugin', () => {
+  // `setup`, a template and `finalize` each run in their own step, and a plain throw has to end up as a coded problem in all of them.
+  // A template adds the schema to the message of an uncoded error, as in `While generating schema "Pet": plain`.
+  it.each(['setup', 'template', 'finalize'] as const)('turns whatever is thrown in %s into a problem of the plugin', async (step) => {
+    const thrown = [
+      { error: new Error('plain'), problem: { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: expect.stringMatching(/plain$/), plugin: 'a' } },
+      {
+        error: new TypeError('no property'),
+        problem: { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: expect.stringMatching(/no property$/), plugin: 'a' },
+      },
+      {
+        error: new Diagnostics.Error('coded', { code: Diagnostics.code.refNotFound }),
+        problem: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'coded', plugin: 'a' },
+      },
+    ]
+
+    for (const { error, problem } of thrown) {
+      function fail(at: typeof step): null {
+        if (at === step) throw error
+        return null
+      }
+      const plugin = defineExtension({
+        kind: 'plugin',
+        meta: { name: 'a' },
+        setup: () => {
+          fail('setup')
+          return { templates: [defineTemplate({ kind: 'Schema', render: () => fail('template') })], finalize: () => void fail('finalize') }
+        },
+      })
+      const { problems } = await build(plugin())
+
+      expect(problems).toMatchObject([problem])
+    }
+  })
+
   it('registers every part it returns and skips the falsy ones, without a warning', async () => {
     const seen: Array<string> = []
     const handlers = false
@@ -174,6 +208,14 @@ describe('setup of a plugin', () => {
     await build(first(), second())
 
     expect(seen).toStrictEqual(['gen/first.ts'])
+  })
+
+  it('names the plugin in what its finalize reports', async () => {
+    const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-a' }, setup: () => ({ finalize: () => Diagnostics.warn('Enum has no values') }) })
+
+    const { problems } = await build(plugin())
+
+    expect(problems).toMatchObject([{ code: 'KUBB_PLUGIN_WARNING', message: 'Enum has no values', plugin: 'plugin-a' }])
   })
 
   it('reports a finalize that throws against its plugin and keeps the files of the others', async () => {
