@@ -160,11 +160,10 @@ class Runner {
   #logEvent(event: RunnerEvent): void {
     const runnerSlug = this.#runnerSlug
 
-    // Not `studioEventName`: after a failed refresh, the project can still hold a `@kubb/studio` that does not export it.
-    if (event.type === 'studio:connected') this.#logConnected(event.data)
-    if (event.type === 'studio:disconnected') logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
-    if (event.type === 'studio:message') this.#logMessage(event.data)
-    if (event.type === 'studio:request:done') {
+    if (event.type === eventName.studioConnected) this.#logConnected(event.data)
+    if (event.type === eventName.studioDisconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
+    if (event.type === eventName.studioMessage) this.#logMessage(event.data)
+    if (event.type === eventName.studioRequestDone) {
       const { request, message } = event.data
       logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, message: redactUrls(message) })
     }

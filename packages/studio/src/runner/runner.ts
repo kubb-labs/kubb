@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { getErrorMessage, nextTurn, read, settled } from '@internals/utils'
-import { type Config, createRun, Diagnostics, type ProblemCode, type Run } from '@kubb/core'
+import { type Config, createRun, Diagnostics, eventName, type ProblemCode, type Run } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../../package.json'
 import { cacheStorage } from '../generation/cache-storage.ts'
@@ -48,7 +48,7 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from '../protocol.ts'
-import { type RunnerEvents, studioEventName, type StudioEventPayloads } from '../socket/runner-events.ts'
+import type { RunnerEvents, StudioEventPayloads } from '../socket/runner-events.ts'
 import { runTool } from '../config/run-tool.ts'
 import { isStudioConfigPatch } from '../config/resolve-config.ts'
 import type { Session } from '../socket/rpc.ts'
@@ -134,7 +134,7 @@ export class Runner extends RpcTarget implements RunnerApi {
   }
 
   #warn({ message, permission }: { message: string; permission?: RunnerPermission | undefined }): void {
-    this.#events.emit(studioEventName.message, { level: 'warn', message, permission })
+    this.#events.emit(eventName.studioMessage, { level: 'warn', message, permission })
   }
 
   // Studio shows the thrown message, and the host logs the same text.
@@ -167,7 +167,7 @@ export class Runner extends RpcTarget implements RunnerApi {
         : undefined
     // The events of a run are relayed after they are sent, and the end of its request comes last.
     await nextTurn()
-    this.#events.emit(studioEventName.requestDone, { ...end, requestedBy: name })
+    this.#events.emit(eventName.studioRequestDone, { ...end, requestedBy: name })
   }
 
   connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
@@ -317,7 +317,7 @@ export class Runner extends RpcTarget implements RunnerApi {
         managed: () => this.#managed,
         busy: () => this.#busy(),
         warn: (warning) => this.#warn(warning),
-        fail: (error) => this.#events.emit(studioEventName.message, { level: 'error', message: getErrorMessage(error) }),
+        fail: (error) => this.#events.emit(eventName.studioMessage, { level: 'error', message: getErrorMessage(error) }),
         endRequest: (end) => this.#endRequest(end),
       },
     })

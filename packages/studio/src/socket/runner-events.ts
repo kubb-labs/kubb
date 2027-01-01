@@ -1,5 +1,5 @@
 import { EventQueue } from '@internals/utils'
-import { isLossy, type KubbEvent, type Run, type RunEvent } from '@kubb/core'
+import { isLossy, type KubbEvent, registerEventNames, type Run, type RunEvent } from '@kubb/core'
 import type { RunnerPermission } from '../protocol.ts'
 
 export type StudioConnectedContext = {
@@ -44,18 +44,16 @@ export type StudioEventPayloads = {
   'studio:message': { level: 'warn' | 'error'; message: string; permission?: RunnerPermission | undefined }
 }
 
-/**
- * The name of each {@link StudioEvent}, to compare `event.type` with. `eventName` of `@kubb/core` has those of a run.
- *
- * @example
- * `if (event.type === studioEventName.connected) console.log(event.data.runner.slug)`
- */
-export const studioEventName = {
-  connected: 'studio:connected',
-  disconnected: 'studio:disconnected',
-  requestDone: 'studio:request:done',
-  message: 'studio:message',
+const studioEventNames = {
+  studioConnected: 'studio:connected',
+  studioDisconnected: 'studio:disconnected',
+  studioRequestDone: 'studio:request:done',
+  studioMessage: 'studio:message',
 } as const satisfies Record<string, keyof StudioEventPayloads>
+
+export type StudioEventNames = typeof studioEventNames
+
+registerEventNames(studioEventNames)
 
 /**
  * Reports the end of a request of Studio to the host.
@@ -85,8 +83,10 @@ export type RunnerConnection = { events: AsyncIterable<RunnerEvent>; closed: Pro
  *
  * @example
  * ```ts
+ * import { eventName } from '@kubb/core'
+ *
  * const events = new RunnerEvents()
- * events.emit(studioEventName.disconnected, { code: 1006, reason: '', retryDelayMs: 500 })
+ * events.emit(eventName.studioDisconnected, { code: 1006, reason: '', retryDelayMs: 500 })
  * const stream = events.relay({ run, result })
  * ```
  */

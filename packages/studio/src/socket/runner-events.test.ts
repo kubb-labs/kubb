@@ -1,6 +1,6 @@
-import { type Config, createRun, type KubbEventInput } from '@kubb/core'
+import { type Config, createRun, eventName, type KubbEventInput } from '@kubb/core'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { type RunnerEvent, RunnerEvents, type StudioEvent, type studioEventName, type StudioEventPayloads } from './runner-events.ts'
+import { type RunnerEvent, RunnerEvents, type StudioEventPayloads } from './runner-events.ts'
 
 const MAX_QUEUED = 1_024
 const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
@@ -57,8 +57,14 @@ describe('RunnerEvents', () => {
 describe('event types', () => {
   type EventOf<TType extends RunnerEvent['type']> = Extract<RunnerEvent, { type: TType }>
 
-  it('has one name for each event', () => {
-    expectTypeOf<(typeof studioEventName)[keyof typeof studioEventName]>().toEqualTypeOf<StudioEvent['type']>()
+  it('adds the names of the connection to `eventName`, with their types', () => {
+    expect(eventName).toMatchObject({
+      studioConnected: 'studio:connected',
+      studioDisconnected: 'studio:disconnected',
+      studioRequestDone: 'studio:request:done',
+      studioMessage: 'studio:message',
+    })
+    expectTypeOf<(typeof eventName)[keyof typeof eventName]>().toEqualTypeOf<RunnerEvent['type']>()
   })
 
   it('types the events of the connection and of a run by their type', () => {

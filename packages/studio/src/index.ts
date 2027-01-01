@@ -31,6 +31,5 @@ export {
 export { pushInput, type PushedRun, type PushInputOptions } from './generation/push-input.ts'
 export { loadModule } from '@internals/utils'
 export { defaultStudioUrl, editConfig, editConfigFile } from '@kubb/core/internal'
-export { studioEventName } from './socket/runner-events.ts'
 export { studioDiagnostics } from './socket/studio-diagnostics.ts'
 export { startTokenRefresher, type TokenRefresher } from './pairing/token-refresher.ts'

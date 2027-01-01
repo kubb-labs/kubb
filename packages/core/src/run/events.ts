@@ -121,13 +121,7 @@ export type KubbEventPayloads = {
  */
 export type KubbEventType = keyof KubbEventPayloads
 
-/**
- * The name of each event, to compare `event.type` with.
- *
- * @example
- * `if (event.type === eventName.stepDone) console.log(event.data.step)`
- */
-export const eventName = {
+const names = {
   runStart: 'kubb:run:start',
   stepStart: 'kubb:step:start',
   stepProgress: 'kubb:step:progress',
@@ -139,6 +133,27 @@ export const eventName = {
   diagnostic: 'kubb:diagnostic',
   runDone: 'kubb:run:done',
 } as const satisfies Record<string, KubbEventType>
+
+export type RunEventNames = typeof names
+
+/**
+ * The name of each event, to compare `event.type` with. {@link registerEventNames} adds the names of another package,
+ * such as `eventName.studioConnected` once `@kubb/studio` is loaded.
+ *
+ * @example
+ * `if (event.type === eventName.stepDone) console.log(event.data.step)`
+ */
+export const eventName = names as Readonly<Kubb.EventNameRegistry>
+
+/**
+ * Adds the event names of a package to {@link eventName}. Type them in `Kubb.EventNameRegistry`.
+ *
+ * @example
+ * `registerEventNames({ studioConnected: 'studio:connected' })`
+ */
+export function registerEventNames(added: Partial<Kubb.EventNameRegistry>): void {
+  Object.assign(names, added)
+}
 
 /**
  * What `run.emit()` takes: an event's name and payload, before the run adds the envelope.
