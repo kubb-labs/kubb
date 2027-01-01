@@ -1,5 +1,5 @@
 import type { ValueOf } from '@internals/utils'
-import type { nodeKinds } from './node-kinds.ts'
+import type { kinds } from './node-kinds.ts'
 
 /**
  * `kind` values used by AST nodes.
@@ -9,7 +9,7 @@ import type { nodeKinds } from './node-kinds.ts'
  * const kind: NodeKind = 'Schema'
  * ```
  */
-export type NodeKind = ValueOf<typeof nodeKinds>
+export type NodeKind = ValueOf<typeof kinds>
 
 /**
  * Base shape shared by all AST nodes.

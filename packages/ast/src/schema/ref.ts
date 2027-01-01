@@ -1,13 +1,13 @@
 import { BoundedMap, memo, unescapePointerToken } from '@internals/utils'
 import { refTarget } from '../nodes/node-kinds.ts'
-import { createSchema, narrowSchema, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
+import { createSchema, narrow, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
 
 /**
  * Returns the last segment of a `$ref` pointer, for example `'Pet'` for `#/components/schemas/Pet`.
  * The segment is decoded like the pointer resolver does: percent-escapes first, then `~1` and `~0`
  * (RFC 6901), so `a~1b~0c` names the component `a/b~c`.
  */
-export function refName(ref: string): string {
+function refName(ref: string): string {
   return memo(refNames, ref, () => {
     const segment = ref.split('/').at(-1) ?? ref
     let decoded = segment
@@ -24,27 +24,6 @@ export function refName(ref: string): string {
 
 // Every plugin resolves the same refs on every visit; the limit only bounds a long-running host.
 const refNames = new BoundedMap<string, string>(100_000)
-
-/**
- * Resolves the emitted name of the schema a ref node points at. Prefers `targetName` (set when
- * the referenced schema was renamed, e.g. to break a collision), then the last segment of `ref`,
- * then `name`, then the name of the target.
- *
- * Returns `undefined` for non-ref nodes or when no name resolves.
- *
- * @example
- * `resolveRefName({ kind: 'Schema', type: 'ref', ref: '#/components/schemas/Pet' }) // 'Pet'`
- *
- * @example Collision-renamed target
- * `resolveRefName({ kind: 'Schema', type: 'ref', ref: '#/components/schemas/Order', targetName: 'OrderSchema' }) // 'OrderSchema'`
- */
-export function resolveRefName(node: SchemaNode | undefined): string | undefined {
-  if (!node || node.type !== 'ref') return undefined
-  if (node.targetName) return node.targetName
-  if (node.ref) return refName(node.ref)
-
-  return node.name ?? node[refTarget]?.name
-}
 
 /**
  * The schema a ref points at, one step further, so the target can be a ref too. Gives `undefined`
@@ -64,10 +43,10 @@ export function getTarget(node: SchemaNode | undefined): SchemaNode | undefined 
  *
  * @example
  * ```ts
- * const target = resolveRef(refSchema)
+ * const target = getSchema(refSchema)
  * ```
  */
-export function resolveRef(node: SchemaNode): SchemaNode {
+export function getSchema(node: SchemaNode): SchemaNode {
   const seen = new WeakSet<SchemaNode>()
   let current = node
   let target = getTarget(current)
@@ -114,7 +93,7 @@ function mergeRefWithSchema(node: RefSchemaNode): SchemaNode {
  * Modifiers inherited from the resolved schema are included in the check because a ref emits the
  * referenced schema variable with those modifiers already applied.
  */
-export function isBareRef(node: SchemaNode | undefined, keysToOmit?: Array<string>): boolean {
+export function isAlias(node: SchemaNode | undefined, keysToOmit?: Array<string>): boolean {
   if (!node || node.type !== 'ref') return false
 
   const meta = mergeRefWithSchema(node)
@@ -124,7 +103,7 @@ export function isBareRef(node: SchemaNode | undefined, keysToOmit?: Array<strin
 
 /** A resolved ref merged with its target schema, so usage-site fields such as `description` win. Other nodes come back unchanged. */
 export function mergeSchema(node: SchemaNode): SchemaNode {
-  const ref = narrowSchema(node, 'ref')
+  const ref = narrow(node, 'ref')
   return ref && getTarget(ref) ? createSchema(mergeRefWithSchema(ref)) : node
 }
 
@@ -135,5 +114,11 @@ export function mergeSchema(node: SchemaNode): SchemaNode {
 export function getName(ref: string): string
 export function getName(node: SchemaNode | undefined): string | undefined
 export function getName(input: string | SchemaNode | undefined): string | undefined {
-  return typeof input === 'string' ? refName(input) : resolveRefName(input)
+  if (typeof input === 'string') return refName(input)
+  if (input?.type !== 'ref') return undefined
+
+  if (input.targetName) return input.targetName
+  if (input.ref) return refName(input.ref)
+
+  return input.name ?? input[refTarget]?.name
 }

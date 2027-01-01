@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { refTarget } from '../nodes/node-kinds.ts'
 import { createProperty } from '../nodes/property.ts'
 import { createSchema } from '../nodes/schema.ts'
-import { getSchemaLiteralValues, inferDiscriminatorPropertyName, resolveSchemaProperties } from './schema-properties.ts'
+import { getLiterals, inferDiscriminator, findProperties } from './schema-properties.ts'
 
-describe('resolveSchemaProperties', () => {
+describe('findProperties', () => {
   it('does not find properties in union branches', () => {
     const node = createSchema({
       type: 'union',
@@ -16,18 +16,18 @@ describe('resolveSchemaProperties', () => {
       ],
     })
 
-    expect(resolveSchemaProperties({ node, propertyName: 'type' })).toStrictEqual([])
+    expect(findProperties({ node, propertyName: 'type' })).toStrictEqual([])
   })
 
   it('terminates for circular resolved references', () => {
     const node = createSchema({ type: 'ref', name: 'Node' })
     node[refTarget] = node
 
-    expect(resolveSchemaProperties({ node, propertyName: 'type' })).toStrictEqual([])
+    expect(findProperties({ node, propertyName: 'type' })).toStrictEqual([])
   })
 })
 
-describe('getSchemaLiteralValues', () => {
+describe('getLiterals', () => {
   it('collects unique values from enums, references, and unions', () => {
     const cat = createSchema({ type: 'enum', enumValues: ['cat'] })
     const node = createSchema({
@@ -35,7 +35,7 @@ describe('getSchemaLiteralValues', () => {
       members: [createSchema({ type: 'ref', name: 'Cat', schema: cat }), cat, createSchema({ type: 'enum', enumValues: ['dog', null] })],
     })
 
-    expect(getSchemaLiteralValues(node)).toStrictEqual(['cat', 'dog', null])
+    expect(getLiterals(node)).toStrictEqual(['cat', 'dog', null])
   })
 
   it('prefers named enum values', () => {
@@ -45,11 +45,11 @@ describe('getSchemaLiteralValues', () => {
       namedEnumValues: [{ name: 'Cat', value: 'cat', primitive: 'string' }],
     })
 
-    expect(getSchemaLiteralValues(node)).toStrictEqual(['cat'])
+    expect(getLiterals(node)).toStrictEqual(['cat'])
   })
 })
 
-describe('inferDiscriminatorPropertyName', () => {
+describe('inferDiscriminator', () => {
   it('treats a property found through both a ref and a local declaration as one literal', () => {
     // An allOf member exposes `type` twice for the same value: once through its own ref, once
     // through a sibling object in the same intersection. Without deduplication that reads as two
@@ -64,6 +64,6 @@ describe('inferDiscriminatorPropertyName', () => {
       properties: [createProperty({ name: 'type', required: true, schema: createSchema({ type: 'enum', enumValues: ['cat'] }) })],
     })
 
-    expect(inferDiscriminatorPropertyName([dogMember, catMember])).toBe('type')
+    expect(inferDiscriminator([dogMember, catMember])).toBe('type')
   })
 })

@@ -1,4 +1,4 @@
-import { nodeKinds } from './node-kinds.ts'
+import { kinds } from './node-kinds.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 import type { CodeNode } from './code.ts'
 
@@ -247,7 +247,7 @@ export type ExportInput = Omit<ExportNode, 'kind'>
  * createSource({ name: 'Pet', nodes: [createText('export type Pet = { id: number }')], export: true })
  * ```
  */
-export const createSource = nodeFactory<SourceNode>(nodeKinds.source)
+export const createSource = nodeFactory<SourceNode>(kinds.source)
 
 /**
  * Creates an `ImportNode`.
@@ -255,7 +255,7 @@ export const createSource = nodeFactory<SourceNode>(nodeKinds.source)
  * @example
  * `createImport({ names: [{ name: 'useState' }], path: 'react' })`
  */
-export const createImport = nodeFactory<ImportNode>(nodeKinds.import)
+export const createImport = nodeFactory<ImportNode>(kinds.import)
 
 /**
  * Creates an `ExportNode`.
@@ -263,4 +263,4 @@ export const createImport = nodeFactory<ImportNode>(nodeKinds.import)
  * @example
  * `createExport({ names: [{ name: '*' }], path: './utils' })`
  */
-export const createExport = nodeFactory<ExportNode>(nodeKinds.export)
+export const createExport = nodeFactory<ExportNode>(kinds.export)

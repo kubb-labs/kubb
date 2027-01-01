@@ -4,11 +4,9 @@
  * `combineImports` also drops imports nothing references. This works on a file's members, not on
  * schema content.
  */
-import { dirname, isAbsolute, relative } from 'node:path'
-import process from 'node:process'
-import { BoundedMap, memo } from '@internals/utils'
+import { memo } from '@internals/utils'
 import { createExport, createImport, type ExportNode, type ImportNode, type ModuleName, type SourceNode, type Space } from '../nodes/file.ts'
-import { getNames, getSpace, isExported } from './module-names.ts'
+import { getNames, getRelativePath, getSpace, isExported } from './members.ts'
 
 // The characters that continue a JavaScript identifier, so `éPet` and `PetStatus` are one identifier each, not a use of `Pet`.
 const IDENTIFIER_RUN = /[\p{ID_Continue}$\u200C\u200D]+/gu
@@ -86,31 +84,6 @@ function nodeStatements(node: ImportNode | ExportNode, formOf: (item: ModuleName
 
 function toStatements(nodes: ReadonlyArray<ImportNode | ExportNode>, formOf: (item: ModuleName) => Form): Array<Statement> {
   return nodes.flatMap((node) => nodeStatements(node, formOf))
-}
-
-/**
- * Relative specifiers by `root`, then `path`. `createFile` sorts a file's imports again on every
- * merge, and the path math dominated that sort on large specs. Two levels keep the existing strings
- * as keys, so lookups reuse their hashes instead of hashing a new joined key each time.
- */
-const specifierCache = new BoundedMap<string, Map<string, string>>(10_000)
-
-/**
- * Module specifier that imports `filePath` from the file at `root`: POSIX, relative to that file's directory, `./`-prefixed unless it climbs with `../`.
- *
- * @example
- * ```ts
- * getRelativePath('/root/src/models/pet.ts', '/root/lib/client.ts') // '../../lib/client.ts'
- * ```
- */
-export function getRelativePath(root: string, filePath: string): string {
-  // A relative input resolves against the working directory, so that directory is part of its key.
-  const rootKey = isAbsolute(root) && isAbsolute(filePath) ? root : `${process.cwd()}\u0000${root}`
-  const byPath = memo(specifierCache, rootKey, () => new Map<string, string>())
-  return memo(byPath, filePath, () => {
-    const specifierPath = relative(dirname(root), filePath).replaceAll('\\', '/')
-    return specifierPath.startsWith('../') ? specifierPath : `./${specifierPath}`
-  })
 }
 
 /** The specifier a member is written with, so sorting on it gives the same order on every OS. */

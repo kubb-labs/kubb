@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConst, createType } from '../nodes/code.ts'
 import { createSource } from '../nodes/file.ts'
-import { getSpace } from './module-names.ts'
+import { getSpace } from './members.ts'
 
 describe('getSpace', () => {
   it.each([

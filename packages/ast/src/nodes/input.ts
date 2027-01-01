@@ -1,4 +1,4 @@
-import { nodeKinds } from './node-kinds.ts'
+import { kinds } from './node-kinds.ts'
 import type { BaseNode, Loose } from './base.ts'
 import type { OperationNode } from './operation.ts'
 import type { SchemaNode } from './schema.ts'
@@ -170,6 +170,6 @@ export function createInput(overrides: Loose<Omit<InputNode, 'kind'>> = {}): Inp
     schemas: overrides.schemas ?? [],
     operations: overrides.operations ?? [],
     meta: overrides.meta ?? {},
-    kind: nodeKinds.input,
+    kind: kinds.input,
   }
 }

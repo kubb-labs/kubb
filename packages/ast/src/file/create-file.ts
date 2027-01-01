@@ -2,9 +2,9 @@ import { hash } from 'node:crypto'
 import path from 'node:path'
 import { BoundedMap, memo } from '@internals/utils'
 import { createImport, type FileNode, type ImportNode } from '../nodes/file.ts'
-import { nodeKinds } from '../nodes/node-kinds.ts'
+import { kinds } from '../nodes/node-kinds.ts'
 import { combineExports, combineImports, combineSources } from './combine-file-members.ts'
-import { getNodeText } from './node-text.ts'
+import { getText } from './node-text.ts'
 
 /**
  * Input descriptor for {@link createFile}, before `id`, `name`, and `extname` are computed
@@ -75,7 +75,7 @@ export function createFile<TMeta extends object = object>(input: UserFileNode<TM
     const localNames = new Set<string>()
     // Only the sources the file keeps count: an import used just by a dropped duplicate is unused.
     for (const item of resolvedSources) {
-      const extracted = item.nodes && getNodeText(item.nodes)
+      const extracted = item.nodes && getText(item.nodes)
       if (extracted) sourceParts.push(extracted)
       if (item.name) localNames.add(item.name)
     }
@@ -94,7 +94,7 @@ export function createFile<TMeta extends object = object>(input: UserFileNode<TM
 
   return {
     ...input,
-    kind: nodeKinds.file,
+    kind: kinds.file,
     id: memo(fileIds, input.path, () => hash('sha256', input.path, 'hex')),
     name: path.basename(input.baseName, extname),
     extname,

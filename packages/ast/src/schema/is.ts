@@ -1,6 +1,6 @@
-import { narrowSchema } from '../nodes/schema.ts'
+import { narrow } from '../nodes/schema.ts'
 import type { SchemaNode, SchemaType } from '../nodes/schema.ts'
-import { getTarget, mergeSchema } from './refs.ts'
+import { getTarget, mergeSchema } from './ref.ts'
 
 /** `string` prints as a plain `string`, `text` is a non-blob string primitive, `const` a one-value enum, `enumLike` an enum or union of them, `untyped` is `void`, `any` or `unknown`. */
 export type SchemaKind = 'binary' | 'string' | 'text' | 'scalar' | 'const' | 'enumLike' | 'untyped'
@@ -35,7 +35,7 @@ const kinds: Record<SchemaKind, (node: SchemaNode, test: (child: SchemaNode) => 
   binary: (node) => node.type === 'blob',
   string: (node) => {
     if (plainStringTypes.has(node.type)) return true
-    const temporal = narrowSchema(node, 'date') ?? narrowSchema(node, 'time')
+    const temporal = narrow(node, 'date') ?? narrow(node, 'time')
     return temporal ? temporal.representation !== 'date' : false
   },
   text: (node) => node.type !== 'blob' && node.primitive === 'string',

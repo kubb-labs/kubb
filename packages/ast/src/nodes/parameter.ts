@@ -1,4 +1,4 @@
-import { nodeKinds } from './node-kinds.ts'
+import { kinds } from './node-kinds.ts'
 import type { BaseNode, Loose } from './base.ts'
 import type { EncodingNode, ExampleNode } from './content.ts'
 import { applyOptionality, type SchemaNode } from './schema.ts'
@@ -96,5 +96,5 @@ export type UserParameterNode = Pick<ParameterNode, 'name' | 'in' | 'schema'> & 
 export function createParameter(input: UserParameterNode): ParameterNode {
   const required = input.required ?? false
 
-  return { ...input, required, schema: applyOptionality(input.schema, required), kind: nodeKinds.parameter }
+  return { ...input, required, schema: applyOptionality(input.schema, required), kind: kinds.parameter }
 }

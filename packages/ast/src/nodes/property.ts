@@ -1,4 +1,4 @@
-import { nodeKinds } from './node-kinds.ts'
+import { kinds } from './node-kinds.ts'
 import type { BaseNode, Loose } from './base.ts'
 import { applyOptionality, type SchemaNode } from './schema.ts'
 
@@ -53,5 +53,5 @@ export type UserPropertyNode = Pick<PropertyNode, 'name' | 'schema'> & Loose<Omi
 export function createProperty(input: UserPropertyNode): PropertyNode {
   const required = input.required ?? false
 
-  return { ...input, required, schema: applyOptionality(input.schema, required), kind: nodeKinds.property }
+  return { ...input, required, schema: applyOptionality(input.schema, required), kind: kinds.property }
 }

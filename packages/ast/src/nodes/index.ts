@@ -32,7 +32,7 @@ export { createSchema } from './schema.ts'
  * ```ts
  * function getKind(node: Node): string {
  *   switch (node.kind) {
- *     case nodeKinds.input:
+ *     case kinds.input:
  *       return 'input'
  *     default:
  *       return 'other'

@@ -23,9 +23,9 @@ function enforceWeight(enforce?: Enforce): number {
  * last. Equal hints compare as `0`, so a stable sort keeps authored order within a bucket.
  *
  * @example
- * `plugins.sort((a, b) => compareMacroOrder(a.enforce, b.enforce))`
+ * `plugins.sort((a, b) => compareOrder(a.enforce, b.enforce))`
  */
-export function compareMacroOrder(a?: Enforce, b?: Enforce): number {
+export function compareOrder(a?: Enforce, b?: Enforce): number {
   return enforceWeight(a) - enforceWeight(b)
 }
 
@@ -94,7 +94,7 @@ function chain({ macros, key, node, context }: ChainProps): Node | undefined {
  * stable-sorted by `enforce`, then applied sequentially per node so later macros see earlier output.
  */
 function composeMacros(macros: ReadonlyArray<Macro>): Visitor {
-  const ordered = macros.toSorted((a, b) => compareMacroOrder(a.enforce, b.enforce))
+  const ordered = macros.toSorted((a, b) => compareOrder(a.enforce, b.enforce))
 
   const visitor: Visitor = {}
   for (const key of visitorKeys) {
@@ -114,15 +114,15 @@ function composeMacros(macros: ReadonlyArray<Macro>): Visitor {
  *
  * @example
  * ```ts
- * const next = applyMacros(root, [macroIntegerToString])
+ * const next = apply(root, [macroIntegerToString])
  * ```
  *
  * @example Rewrite a schema without walking its children
  * ```ts
- * const named = applyMacros(node, [macroEnumName({ parentName, propName, enumSuffix })], { depth: 'shallow' })
+ * const named = apply(node, [macroEnumName({ parentName, propName, enumSuffix })], { depth: 'shallow' })
  * ```
  */
-export function applyMacros<TNode extends Node>(root: TNode, macros: ReadonlyArray<Macro>, options?: { depth?: VisitorDepth | undefined }): TNode {
+export function apply<TNode extends Node>(root: TNode, macros: ReadonlyArray<Macro>, options?: { depth?: VisitorDepth | undefined }): TNode {
   if (macros.length === 0) return root
 
   return transform<TNode>(root, { ...composeMacros(macros), ...options })

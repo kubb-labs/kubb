@@ -23,6 +23,7 @@ const layers = [
  */
 const rootFiles: Record<string, string> = {
   '@kubb/adapter-oas': 'adapter|adapter-options',
+  '@kubb/ast': 'ast',
   '@kubb/renderer-jsx': 'jsx-runtime|jsx-dev-runtime|render-jsx|kubb-react-element',
   '@kubb/studio': 'protocol',
   kubb: 'astro|esbuild|farm|nuxt|rolldown|rollup|rspack|vite|webpack|config|jsx|kit',
