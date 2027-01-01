@@ -10,6 +10,9 @@ on:
 
 permissions: {}
 
+# No cache at all. Caches are not signed, so a poisoned one would run with the npm identity of this workflow.
+cache-mode: none
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -17,16 +20,15 @@ concurrency:
 jobs:
   release:
     name: Release
-    if: github.repository_owner == 'kubb-labs'
+    # `workflow_dispatch` can start from any ref, so the job only runs on a release branch.
+    if: github.repository_owner == 'kubb-labs' && contains(fromJSON('["main", "alpha", "beta", "rc"]'), github.ref_name)
     timeout-minutes: 15
     runs-on: ubuntu-latest
     # id-token: write enables npm OIDC trusted publishing — no NPM_TOKEN needed.
     permissions:
       contents: write
       id-token: write
-      packages: write
       pull-requests: write
-      issues: write
     outputs:
       staged: ${{ steps.release.outputs.staged }}
       staged_packages: ${{ steps.release.outputs.staged_packages }}
@@ -38,18 +40,17 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
           cache: 'false'
-          force-install: 'true'
 
       - name: Build
         run: pnpm run build
 
       - name: Release
         id: release
-        uses: kubb-labs/config/.github/actions/release@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        uses: kubb-labs/config/.github/actions/release@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version-script: pnpm run release:version
@@ -74,7 +75,7 @@ jobs:
           pnpm exec changeset publish --tag canary
 
   promote:
-    name: Publish Kubb and runner release
+    name: Promote staged release
     needs: [release]
     if: ${{ needs.release.outputs.staged == 'true' }}
     environment:
@@ -84,10 +85,7 @@ jobs:
     permissions:
       contents: write # gh release create
       issues: write # release comments on issues
-      pull-requests: write # release comments on PRs
-      packages: write # publish the runner image to GHCR
-      id-token: write # Docker build provenance
-      attestations: write # publish Docker build provenance
+      pull-requests: write # release comments on PRs, and the runner pins pull request
     outputs:
       approved: ${{ steps.promote.outputs.approved }}
       version: ${{ steps.runner-version.outputs.version }}
@@ -101,7 +99,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
           cache: 'false'
@@ -112,15 +110,12 @@ jobs:
       # the same version number across a dozen separate pages.
       - name: Promote
         id: promote
-        uses: kubb-labs/config/.github/actions/promote@57642b8d5499ca7eb78169d685b71c8aac46b4bf # main
+        uses: kubb-labs/config/.github/actions/promote@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           staged-packages: ${{ needs.release.outputs.staged_packages }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           release-mode: combined
 
-      # The npm publish above makes this version available for the runner image.
-      # Keep the runtime pin update, image smoke test, and publish in this approved release job.
-      # Build from the updated working tree, then sync the runtime pins through a pull request.
       - name: Resolve runner Kubb version
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         id: runner-version
@@ -153,113 +148,6 @@ jobs:
           npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
             "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
 
-      - name: Set up QEMU
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
-      - name: Set up Docker Buildx
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      - name: Build Runner
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        run: pnpm --filter kubb.runner build
-
-      - name: Build runner image for smoke test
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: ./docker/runner
-          load: true
-          tags: kubb-runner:smoke
-
-      # The image may ship more, such as @kubb/build, which `kubb studio build` loads and the server does not.
-      - name: Check runner dependency names
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        working-directory: docker/runner
-        run: node -e "const assert = require('node:assert/strict'); const build = Object.keys(require('./package.json').dependencies); const runtime = Object.keys(require('./data/package.json').dependencies); assert.deepEqual(build.filter((name) => !runtime.includes(name)), [])"
-
-      - name: Audit runner runtime dependencies
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        working-directory: docker/runner/data
-        run: npm audit --audit-level=high
-
-      - name: Smoke test runner image
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        run: |
-          docker run --rm --env KUBB_DISABLE_TELEMETRY=1 --entrypoint sh kubb-runner:smoke -ec '
-            cd /kubb/runner/data
-            test ! -d node_modules/@kubb/plugin-ts
-            test -f node_modules/@kubb/build/package.json
-            node --input-type=module -e "import config from \"./kubb.config.ts\"; if (config.plugins.length) process.exit(1)"
-            node node_modules/kubb/bin/kubb.js generate
-          '
-          docker run --detach --name runner --publish 3000:3000 --env KUBB_STUDIO_URL=http://127.0.0.1:9 --env KUBB_RUNNER_TOKEN=smoke kubb-runner:smoke
-          curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/api/health || { docker logs runner; exit 1; }
-          docker rm --force runner
-
-      - name: Log in to GitHub Container Registry
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Log in to Docker Hub
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: docker.io
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and publish runner image
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        id: push-runner
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: ./docker/runner
-          file: ./docker/runner/Dockerfile
-          push: true
-          pull: true
-          # The cache keeps the Node.js of an earlier `apk add`, so the `base` stage always installs again.
-          no-cache-filters: base
-          tags: |
-            ghcr.io/kubb-labs/kubb-runner:latest
-            ghcr.io/kubb-labs/kubb-runner:main
-            ghcr.io/kubb-labs/kubb-runner:main-${{ github.sha }}
-            ghcr.io/kubb-labs/kubb-runner:${{ steps.runner-version.outputs.version }}
-            docker.io/kubblabs/kubb-runner:latest
-            docker.io/kubblabs/kubb-runner:main
-            docker.io/kubblabs/kubb-runner:main-${{ github.sha }}
-            docker.io/kubblabs/kubb-runner:${{ steps.runner-version.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          platforms: linux/amd64,linux/arm64
-          provenance: false
-          sbom: false
-
-      - name: Generate runner image provenance
-        if: ${{ steps.runner-version.outputs.stable == 'true' && github.event.repository.visibility == 'public' }}
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
-        continue-on-error: true
-        with:
-          subject-name: ghcr.io/kubb-labs/kubb-runner
-          subject-digest: ${{ steps.push-runner.outputs.digest }}
-          push-to-registry: true
-
-      - name: Update Docker Hub description
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: peter-evans/dockerhub-description@19aa72802ae6730a0c3106ae5a7927a91d2177d4 # v5.0.1
-        continue-on-error: true
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: kubblabs/kubb-runner
-          readme-filepath: ./docker/runner/README.md
-          short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
-
       - name: Sync runner runtime pins
         if: ${{ steps.runner-version.outputs.stable == 'true' }}
         continue-on-error: true
@@ -276,10 +164,27 @@ jobs:
           title: 'chore(runner): update runtime dependencies'
           body: Sync runner runtime dependencies with the latest approved Kubb release.
 
+  # Runs after the approval, because the image installs the npm version that `promote` confirmed.
+  runner:
+    name: Publish runner image
+    needs: [promote]
+    if: ${{ needs.promote.outputs.stable == 'true' }}
+    permissions:
+      contents: read
+      packages: write # publish the runner image to GHCR
+      id-token: write # Docker build provenance
+      attestations: write # publish Docker build provenance
+    uses: ./.github/workflows/docker-runner.yml
+    with:
+      version: ${{ needs.promote.outputs.version }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
   # The browser sandbox of Kubb Studio holds the same Kubb version as the release and the runner image.
   sandbox:
     name: Publish browser sandbox
-    needs: [promote]
+    needs: [promote, runner]
     if: ${{ needs.promote.outputs.stable == 'true' }}
     permissions:
       contents: read
@@ -315,6 +220,7 @@ jobs:
     name: Send Discord Notification
     needs: [release, promote]
     if: ${{ needs.promote.outputs.approved == 'true' }}
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions: {}
     # Job-level, because a step `if:` can't read secrets or the step's own env.

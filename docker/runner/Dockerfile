@@ -1,7 +1,7 @@
 # Alpine's own nodejs package is about half the size of the official Node build, so the image uses it.
 # The Alpine release decides the Node.js version: 3.25 ships Node.js 26. Bump ALPINE_VERSION to move to a newer one.
 # Build with --pull (or `pull: true` in CI) so a cached alpine does not pin an old patch release.
-# A cached `apk add` layer keeps its old Node.js too, so the publish builds rebuild the `base` stage.
+# A cached `apk add` layer keeps its old Node.js too, so the publish builds use no cache.
 ARG ALPINE_VERSION=3.25
 # The baked-in packages are listed in data/package.json, pinned by data/package-lock.json, and installed with
 # `npm ci` installs the locked runtime. Studio can install extensions with `kubb add` (KUBB_RUNNER_ALLOW_ADD).

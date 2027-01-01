@@ -27,7 +27,8 @@ jobs:
     outputs:
       packages: ${{ steps.filter.outputs.packages }}
     steps:
-      - name: Check out code
+      - &checkout
+        name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -52,7 +53,8 @@ jobs:
       contents: read
     if: github.actor != 'github-actions[bot]'
     steps:
-      - name: Check out code
+      - &checkout-full
+        name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -60,7 +62,7 @@ jobs:
 
       - &setup
         name: Setup Tools
-        uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
 
@@ -76,11 +78,7 @@ jobs:
       contents: read
     needs: build
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - *checkout-full
 
       - *setup
 
@@ -97,11 +95,7 @@ jobs:
       contents: read
     needs: build
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - *checkout-full
 
       - *setup
 
@@ -112,11 +106,14 @@ jobs:
 
       - name: Upload coverage reports to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-      # Bun comes from the Setup Tools step.
+      - name: Install Bun
+        if: ${{ !cancelled() }}
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
       - name: Run the CLI under Bun
         if: ${{ !cancelled() }}
         run: bun packages/cli/bin/kubb.js --version
@@ -130,11 +127,7 @@ jobs:
       contents: read
     needs: build
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          persist-credentials: false
+      - *checkout
 
       - *setup
 
@@ -167,11 +160,16 @@ jobs:
       contents: read
     if: github.actor != 'github-actions[bot]'
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
+
+      # Fails on a known workflow flaw, such as an unpinned action or untrusted input in a script.
+      - name: Audit the workflows
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          fetch-depth: 1
-          persist-credentials: false
+          min-severity: medium
+          # Uploading a report instead needs a write token.
+          advanced-security: false
+          annotations: true
 
       - *setup
 
@@ -184,9 +182,9 @@ jobs:
     name: Prerelease
     timeout-minutes: 15
     runs-on: ubuntu-latest
+    # The pkg.pr.new GitHub App posts the comment, so this job needs no write token.
     permissions:
       contents: read
-      pull-requests: write
     # pkg-pr-new publishes preview packages, so gate it on a package changing.
     if: github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.packages == 'true'
     needs: [ build, changes ]
@@ -202,7 +200,7 @@ jobs:
       - *build
 
       - name: Publish preview packages
-        run: pnpx pkg-pr-new publish --pnpm --owner=stijnvanhulle --repo=https://github.com/kubb-labs/kubb.git './packages/*'
+        run: pnpm exec pkg-pr-new publish --pnpm --owner=stijnvanhulle --repo=https://github.com/kubb-labs/kubb.git './packages/*'
 
   dependency-diff:
     name: Dependency Diff
@@ -213,14 +211,10 @@ jobs:
       pull-requests: write
     if: github.actor != 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - *checkout-full
 
       - name: Analyze dependency changes
-        uses: e18e/action-dependency-diff@9a7f09f5f2993256322e0db17ee4c8d9339dab77 # v1
+        uses: e18e/action-dependency-diff@9a7f09f5f2993256322e0db17ee4c8d9339dab77 # v1.7.1
         continue-on-error: true
         with:
           duplicate-threshold: 5
@@ -236,16 +230,12 @@ jobs:
     if: github.event_name == 'pull_request'
     needs: build
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - *checkout-full
 
       - *setup
 
       - name: Report compressed bundle size
-        uses: preactjs/compressed-size-action@f322c295dde06a1cb7ccaef105732dd8a726d1d9 # v2
+        uses: preactjs/compressed-size-action@f322c295dde06a1cb7ccaef105732dd8a726d1d9 # 2.10.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           build-script: 'build'
@@ -261,11 +251,7 @@ jobs:
       checks: write
     if: github.actor != 'github-actions[bot]' && github.event_name == 'pull_request'
     steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - *checkout-full
 
       - *setup
 

@@ -1,12 +1,24 @@
 name: Build and Publish Runner Docker Image
 
+# A stable release calls this from release.yml with its version. Every other run uses the version npm has.
 on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'The published Kubb version to install in the image'
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
   push:
     branches:
       - main
       - alpha
       - beta
-    paths: &paths
+    paths:
       - 'docker/runner/Dockerfile'
       - 'docker/runner/package.json'
       - 'docker/runner/.dockerignore'
@@ -33,22 +45,25 @@ env:
   REGISTRY_DOCKER: docker.io
   IMAGE_NAME: kubb-runner
   NODE_OPTIONS: '--max-old-space-size=4096'
-  # Funnel the free-text workflow_dispatch input through env so the docker
-  # metadata-action arg is read from a single, fixed location.
+  # Free text, so both reach a script or an action from this one place only.
   TAG: ${{ inputs.tag || 'latest' }}
+  VERSION: ${{ inputs.version }}
 
 permissions: {}
 
+# No cache at all. Caches are not signed, so a poisoned one would end up in the published image.
+cache-mode: none
+
 jobs:
-  smoke:
-    name: Build, smoke test and publish
+  # Runs code from npm and from the pull request, so it gets no secret and no write token.
+  build:
+    name: Build and smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 30
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+    outputs:
+      stable: ${{ steps.channel.outputs.stable }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,31 +71,26 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        uses: kubb-labs/config/.github/setup@bfaca5fba7c54438621ecc8c375afd4479c25cdb
         with:
           node-version: 24
+          cache: 'false'
 
       # In changesets pre mode `main` holds the next major, so `latest` stays on the last stable image.
+      # A version from release.yml is always stable.
       - name: Check for pre mode
         id: channel
         run: |
-          if [ -f .changeset/pre.json ]; then stable=false; else stable=true; fi
+          if [ -z "$VERSION" ] && [ -f .changeset/pre.json ]; then stable=false; else stable=true; fi
           echo "stable=$stable" >> "$GITHUB_OUTPUT"
-
-      - name: Set up QEMU
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Update runner runtime pins
         if: steps.channel.outputs.stable == 'true'
         working-directory: docker/runner/data
         run: |
-          VERSION=$(npm view kubb@latest version)
+          version="${VERSION:-$(npm view kubb@latest version)}"
           npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
-            "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
+            "kubb@$version" "@kubb/core@$version" "@kubb/renderer-jsx@$version" "@kubb/studio@$version" "@kubb/build@$version"
 
       # In pre mode the server can need exports that no version on npm has yet, so the image runs the packages of this checkout.
       - name: Pack the packages of this checkout
@@ -94,13 +104,15 @@ jobs:
       - name: Build Runner
         run: pnpm --filter kubb.runner build
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build the image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./docker/runner
           load: true
           tags: kubb-runner:smoke
-          cache-from: type=gha
 
       # The image may ship more, such as @kubb/build, which `kubb studio build` loads and the server does not.
       - name: Check that the image has every dependency the build declares
@@ -129,26 +141,64 @@ jobs:
           docker run --detach --name runner --publish 3000:3000 --env KUBB_STUDIO_URL=http://127.0.0.1:9 --env KUBB_RUNNER_TOKEN=smoke kubb-runner:smoke
           curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/api/health || { docker logs runner; exit 1; }
 
+      # Everything the Dockerfile reads, so `publish` builds the tested files without a checkout or an install.
+      - name: Hand the build context to the publish job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runner-context
+          path: |
+            docker/runner/.dockerignore
+            docker/runner/Dockerfile
+            docker/runner/README.md
+            docker/runner/package.json
+            docker/runner/data
+            docker/runner/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the registry credentials, so it runs no script of this repository and installs nothing on the host.
+  publish:
+    name: Publish
+    needs: build
+    if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      packages: write # publish the image to GHCR
+      id-token: write # sign the provenance
+      attestations: write # publish the provenance
+    steps:
+      - name: Get the tested build context
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runner-context
+          path: runner
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Log in to GitHub Container Registry
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY_GHCR }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY_DOCKER }}
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract metadata
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
         id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY_GHCR }}/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
@@ -156,24 +206,18 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix={{branch}}-
-            type=raw,value=latest,enable=${{ github.ref_name == github.event.repository.default_branch && steps.channel.outputs.stable == 'true' }}
-            type=raw,value=${{ env.TAG }},enable=${{ github.event_name == 'workflow_dispatch' && (env.TAG != 'latest' || steps.channel.outputs.stable == 'true') }}
+            type=raw,value=latest,enable=${{ github.ref_name == github.event.repository.default_branch && needs.build.outputs.stable == 'true' }}
+            type=raw,value=${{ env.VERSION || env.TAG }},enable=${{ env.VERSION != '' || (github.event_name == 'workflow_dispatch' && (env.TAG != 'latest' || needs.build.outputs.stable == 'true')) }}
 
       - name: Build and push Docker image
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./docker/runner
-          file: ./docker/runner/Dockerfile
+          context: ./runner
           push: true
           pull: true
-          # The cache keeps the Node.js of an earlier `apk add`, so the `base` stage always installs again.
-          no-cache-filters: base
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           platforms: linux/amd64,linux/arm64
           # buildx enables implicit provenance/SBOM attestations by default,
           # which triggers a spurious 403 from GHCR when finalizing the
@@ -182,8 +226,8 @@ jobs:
           sbom: false
 
       - name: Generate artifact attestation
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request' && github.event.repository.visibility == 'public'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         continue-on-error: true
         with:
           subject-name: ${{ env.REGISTRY_GHCR }}/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
@@ -191,12 +235,12 @@ jobs:
           push-to-registry: true
 
       - name: Update Docker Hub description
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request' && steps.channel.outputs.stable == 'true'
+        if: needs.build.outputs.stable == 'true'
         uses: peter-evans/dockerhub-description@19aa72802ae6730a0c3106ae5a7927a91d2177d4 # v5.0.1
         continue-on-error: true
         with:
-          username: ${{ env.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: kubblabs/${{ env.IMAGE_NAME }}
-          readme-filepath: ./docker/runner/README.md
+          readme-filepath: ./runner/README.md
           short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
