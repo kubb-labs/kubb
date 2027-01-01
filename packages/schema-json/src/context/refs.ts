@@ -17,6 +17,30 @@ export type RefsOptions = {
   schemaPrefix?: string | undefined
 }
 
+// How many targets are parsed inside one another before a parse stops and starts again. See `#parseChain`.
+const MAX_NESTED_REFS = 64
+
+type RefTarget = {
+  ref: string
+  key: string
+  cache: Map<string, ast.SchemaNode | undefined>
+  parse: () => ast.SchemaNode | undefined
+}
+
+/**
+ * Stops a parse that nests too deep. `target` is what it needs next, and `stoppedRefs` are the refs it was resolving.
+ */
+class DeepRefSignal extends Error {
+  readonly target: RefTarget
+  readonly stoppedRefs: ReadonlyArray<string>
+
+  constructor(target: RefTarget, stoppedRefs: ReadonlyArray<string>) {
+    super(`Parsing "${target.ref}" nests too deep.`)
+    this.target = target
+    this.stoppedRefs = stoppedRefs
+  }
+}
+
 /**
  * The `$ref` service bound to one document: pointer resolution and resolved-node parsing, each
  * with its own instance-scoped memoization.
@@ -36,8 +60,9 @@ export class Refs {
   readonly #document: Record<string, unknown>
   readonly #targets = new Map<string, unknown>()
   readonly #resolvedNodeCache = new Map<string, ast.SchemaNode | undefined>()
-  readonly #mergedNodeCache = new Map<string, ast.SchemaNode>()
+  readonly #mergedNodeCache = new Map<string, ast.SchemaNode | undefined>()
   readonly #resolvingRefs = new Set<string>()
+  #depth = 0
 
   constructor({ document, schemaPrefix = '#/$defs/' }: RefsOptions) {
     this.#document = document
@@ -79,22 +104,20 @@ export class Refs {
    * in a converter is not mistaken for a missing ref.
    */
   resolveNode(refPath: string, parse: ParseFn): ast.SchemaNode | undefined {
-    if (this.#resolvingRefs.has(refPath)) return undefined
+    return this.#resolveTarget({ ref: refPath, key: refPath, cache: this.#resolvedNodeCache, parse: () => this.#parseTarget(refPath, parse) })
+  }
 
-    return memo(this.#resolvedNodeCache, refPath, () => {
-      let referenced: SchemaObject | null | undefined
-      try {
-        referenced = this.resolve<SchemaObject | null>(refPath)
-      } catch (error) {
-        // A missing ref outside a build is no node; any other error is a real failure.
-        if (Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.refNotFound) return undefined
-        throw error
-      }
-      // A target that is the value `null` is no schema either.
-      if (referenced == null) return undefined
-      const schema = referenced
-      return this.#parseResolving(refPath, () => parse({ schema }))
-    })
+  #parseTarget(refPath: string, parse: ParseFn): ast.SchemaNode | undefined {
+    let schema: SchemaObject | null | undefined
+    try {
+      schema = this.resolve<SchemaObject | null>(refPath)
+    } catch (error) {
+      // A missing ref outside a build is no node; any other error is a real failure.
+      if (Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.refNotFound) return undefined
+      throw error
+    }
+    // A target that is the value `null` is no schema either.
+    return schema == null ? undefined : parse({ schema })
   }
 
   /**
@@ -103,17 +126,56 @@ export class Refs {
    * runs, so a `$ref` back to it resolves as a cycle, and returns `undefined` when `refPath` already is.
    */
   resolveMergedNode(refPath: string, key: string, parse: () => ast.SchemaNode): ast.SchemaNode | undefined {
-    if (this.#resolvingRefs.has(refPath)) return undefined
-
-    return memo(this.#mergedNodeCache, key, () => this.#parseResolving(refPath, parse))
+    return this.#resolveTarget({ ref: refPath, key, cache: this.#mergedNodeCache, parse })
   }
 
-  #parseResolving<T>(refPath: string, parse: () => T): T {
-    this.#resolvingRefs.add(refPath)
+  #resolveTarget(target: RefTarget): ast.SchemaNode | undefined {
+    const { ref, key, cache } = target
+    if (this.#resolvingRefs.has(ref)) return undefined
+    if (cache.has(key)) return cache.get(key)
+    if (this.#depth === 0) return this.#parseChain(target)
+    // The innermost parses are the last refs added, so they are the ones `#parseChain` starts again.
+    if (this.#depth >= MAX_NESTED_REFS) throw new DeepRefSignal(target, [...this.#resolvingRefs].slice(-this.#depth))
+    return this.#parseOnce(target)
+  }
+
+  /**
+   * Parses `start` and every target it needs without overflowing the call stack on a long chain of refs. A parse that
+   * nests too deep stops at the target it needs next. That target is parsed first, then the stopped parse starts again
+   * and finds it in the cache. The refs of a stopped parse still count as resolving, so a cycle ends at the same ref as
+   * in a nested parse.
+   */
+  #parseChain(start: RefTarget): ast.SchemaNode | undefined {
+    const waiting: Array<{ target: RefTarget; stoppedRefs: ReadonlyArray<string> }> = [{ target: start, stoppedRefs: [] }]
     try {
-      return parse()
+      for (let current = waiting.at(-1); current; current = waiting.at(-1)) {
+        try {
+          this.#parseOnce(current.target)
+        } catch (error) {
+          if (!(error instanceof DeepRefSignal)) throw error
+          for (const ref of error.stoppedRefs) this.#resolvingRefs.add(ref)
+          waiting.push(error)
+          continue
+        }
+        waiting.pop()
+        for (const ref of current.stoppedRefs) this.#resolvingRefs.delete(ref)
+      }
     } finally {
-      this.#resolvingRefs.delete(refPath)
+      this.#resolvingRefs.clear()
+    }
+    return start.cache.get(start.key)
+  }
+
+  #parseOnce({ ref, key, cache, parse }: RefTarget): ast.SchemaNode | undefined {
+    this.#resolvingRefs.add(ref)
+    this.#depth++
+    try {
+      const node = parse()
+      cache.set(key, node)
+      return node
+    } finally {
+      this.#depth--
+      this.#resolvingRefs.delete(ref)
     }
   }
 
