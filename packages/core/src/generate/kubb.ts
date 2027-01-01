@@ -17,12 +17,16 @@ import { getOutputDir } from '../config/output-paths.ts'
 import { type Run, RunOwner } from '../run/create-run.ts'
 import { eventName } from '../run/events.ts'
 
+/**
+ * Fills what a config leaves out, except the adapter, which `defineConfig` and the bundler plugin add.
+ */
 function resolveConfig(userConfig: UserConfig): Config {
   return {
     ...userConfig,
     root: userConfig.root || host.cwd(),
     output: {
       write: true,
+      barrel: false,
       format: false,
       lint: false,
       defaultBanner: 'simple',

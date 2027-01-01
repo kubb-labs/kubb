@@ -13,7 +13,7 @@ navigation:
 
 # Engine
 
-`createKubb` from `kubb` runs Kubb from code. It has the same defaults as `defineConfig`, so a [config](/docs/6.x/reference/configuration) generates the same files as the CLI.
+`createKubb` from `kubb` runs Kubb from code. It has the same defaults as `kubb generate`, so a [config](/docs/6.x/reference/configuration) generates the same files as the CLI.
 
 ## `createKubb` {#createkubb}
 
@@ -63,7 +63,7 @@ if (!result.success) {
 ::accordion
 
 :::accordion-item{label="How do I run plugins without an adapter?"}
-Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, including the adapter. Only a config without an adapter can leave out `input`. Otherwise the build stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
+Use `createKubb` from `@kubb/core`, which adds no adapter. Only a config without an adapter can leave out `input`. Otherwise the build stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
 :::
 
 ::

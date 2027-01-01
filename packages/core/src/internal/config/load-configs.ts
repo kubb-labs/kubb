@@ -55,5 +55,5 @@ export async function loadConfigs({ configPath, input, watch, logLevel, loadModu
     })
   }
 
-  return { configPath: file, configs: configs.map((item) => ({ ...item, plugins: item.plugins ?? [] })) }
+  return { configPath: file, configs }
 }

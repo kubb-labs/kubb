@@ -1,10 +1,12 @@
 import path from 'node:path'
-import type { PossibleConfig } from '@kubb/core'
+import { loadConfigFile } from '@kubb/core/internal'
 import { loadModule } from '@kubb/studio'
 import type { Config } from 'kubb/kit'
 
 export type ConfigLoaderOptions = {
   configPath: string
+  /** Project folder, which each config `root` resolves from. */
+  root: string
 }
 
 /**
@@ -26,14 +28,15 @@ function isMissingFile(error: unknown, filePath: string): boolean {
 /**
  * Loads one Kubb config file, fresh on every `load()`.
  *
- * The runner is pointed at one explicit file by `KUBB_RUNNER_CONFIG`, so there is no discovery here:
- * that is the CLI's job, and the two hosts resolve config their own way on purpose.
+ * `KUBB_RUNNER_CONFIG` names one file, so the runner does not search for a config the way the CLI does.
  */
 class ConfigLoader {
   readonly #path: string
+  readonly #root: string
 
-  constructor({ configPath }: ConfigLoaderOptions) {
+  constructor({ configPath, root }: ConfigLoaderOptions) {
     this.#path = path.resolve(configPath)
+    this.#root = path.resolve(root)
   }
 
   /** Returns every config the file defines, in source order. */
@@ -41,15 +44,7 @@ class ConfigLoader {
     try {
       // The loader the CLI uses, so a config that runs under `kubb generate` loads the same way here.
       // It evaluates the file again on every load, which picks up a config Studio just saved.
-      const mod = await loadModule<PossibleConfig>(this.#path, { default: true })
-      const resolved = await (typeof mod === 'function' ? mod() : mod)
-      const configs = Array.isArray(resolved) ? resolved : [resolved]
-
-      if (!configs[0]) {
-        throw new Error(`No config exported from "${this.#path}"`)
-      }
-
-      return configs.map((config) => ({ ...config, plugins: config.plugins ?? [] }))
+      return await loadConfigFile<Config>({ file: this.#path, cli: {}, root: this.#root, loadModule })
     } catch (error) {
       // Only the message crosses the RPC to Studio, so the reason goes in it rather than in `cause`.
       throw new Error(`Config failed loading: ${this.#explain(error)}`, { cause: error })

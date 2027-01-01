@@ -109,7 +109,7 @@ npx kubb generate
 
 ## Test the output {#_5-test-the-output}
 
-`createKubb` applies the defaults of `defineConfig`. With `output.write: false`, it writes nothing to the project and returns each file with its printed source as `text`:
+`createKubb` applies the same [defaults](/docs/6.x/reference/configuration#defaults) as `kubb generate`. With `output.write: false`, it writes nothing to the project and returns each file with its printed source as `text`:
 
 ```typescript [src/plugin.test.ts]
 import { expect, it } from 'vitest'

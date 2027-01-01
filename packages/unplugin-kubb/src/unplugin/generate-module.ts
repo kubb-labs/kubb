@@ -75,7 +75,7 @@ export async function generateModule({
   const { diagnostics, files, sources } = await createKubb({
     root,
     input,
-    output: { path: '.', write: false, barrel: false, format: false, lint: false },
+    output: { path: '.', write: false },
     adapter,
     plugins: (config.plugins ?? []).map(toModulePlugin),
   }).generate({ throwOnError: false })

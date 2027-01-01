@@ -11,7 +11,7 @@ import { removeAtPath, setAtPath } from './option-path.ts'
 
 type OptionEdit = Extract<ConfigEdit, { operation: typeof ConfigEditOperation.SET_OPTION | typeof ConfigEditOperation.REMOVE_OPTION }>
 
-/** The adapter `defineConfig` applies when a config sets no `adapter`, as `defineConfig` in `kubb/config` and `applyDefaults` in `unplugin-kubb` do. */
+/** The adapter `defineConfig` applies when a config sets no `adapter`, as `defineConfig` in `kubb/config` and `unplugin-kubb` do. */
 export const DEFAULT_ADAPTER = '@kubb/adapter-oas'
 
 function setOption({

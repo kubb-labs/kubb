@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb.config.ts - Configuration reference
-description: Reference for kubb.config.ts in Kubb v6. How Kubb finds and loads the config, the defaults defineConfig applies, and every top-level and output option.
+description: Reference for kubb.config.ts in Kubb v6. How Kubb finds and loads the config, the defaults, and every top-level and output option.
 outline:
   - 2
   - 3
@@ -54,7 +54,7 @@ Every load reads the config and the TypeScript files it imports again, so `--wat
 
 ## Config formats
 
-`defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these. It fills in the [defaults](#defaults) of each config.
+`defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these. It adds the default `adapter` to each config. Kubb fills in the other [defaults](#defaults) when it runs.
 
 ### Config function
 
@@ -98,18 +98,19 @@ Kubb stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-inv
 
 ## Defaults {#defaults}
 
-- `defineConfig` from `kubb/config`, `createKubb` from `kubb`, and the [build tool integrations](/docs/6.x/integrations/build-tools) apply every default.
+- `kubb generate`, `createKubb` from `kubb`, and the [build tool integrations](/docs/6.x/integrations/build-tools) apply every default.
+- `defineConfig` from `kubb/config` adds only the `adapter`. Kubb fills in the rest when it runs.
 - `createKubb` from `@kubb/core` applies only the rows marked Core. Without a config file, its `root` is `process.cwd()`.
 
 | Option                          | Default                                                                | Core |
 | ------------------------------- | ---------------------------------------------------------------------- | ---- |
 | `input`, `output.path`          | None. Required, `input` only with an adapter                           |      |
-| `output.clean`, `output.barrel` | `false`                                                                |      |
+| `output.clean`, `output.barrel` | `false`                                                                | Yes  |
 | `output.write`                  | `true`                                                                 | Yes  |
 | `output.format`, `output.lint`  | `false`                                                                | Yes  |
 | `output.defaultBanner`          | `'simple'`                                                             | Yes  |
 | `output.extension`              | `{ '.ts': '' }`                                                        | Yes  |
-| `plugins`                       | `[]`                                                                   |      |
+| `plugins`                       | `[]`                                                                   | Yes  |
 | `adapter`                       | `adapterOas()`                                                         |      |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
 

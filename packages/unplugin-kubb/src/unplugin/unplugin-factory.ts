@@ -1,7 +1,7 @@
 import path from 'node:path'
+import { adapterOas } from '@kubb/adapter-oas'
 import { createKubb, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
 import { findConfigFile, logLevel, printSummary, toGenerationResult } from '@kubb/core/internal'
-import { applyDefaults } from './apply-defaults.ts'
 import { loadConfigFile } from './load-config-file.ts'
 import type { UnpluginFactory } from 'unplugin'
 import { generateModule, hasInput, resolveInput, selectConfig, toRealPath } from './generate-module.ts'
@@ -77,7 +77,7 @@ async function loadConfigs(options: UnpluginKubbOptions | undefined): Promise<Ar
  * @throws {Diagnostics.Error} When a generation fails.
  */
 async function generate(userConfigs: Array<UserConfig>): Promise<void> {
-  const configs = userConfigs.filter(hasInput).map(applyDefaults)
+  const configs = userConfigs.filter(hasInput).map((config) => ({ ...config, adapter: config.adapter ?? adapterOas() }))
   // Every config generates, so a failing one does not hide the others' output or errors. The first failure fails the host build.
   let failed: Array<Diagnostic> | undefined
   const kubb = createKubb(configs)

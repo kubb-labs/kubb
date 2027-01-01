@@ -8,31 +8,25 @@ type ConfigResult<TInput> = UserConfig<TInput> | Array<UserConfig<TInput>>
 type ConfigFunction<TInput, TResult extends ConfigResult<TInput>> = (cli: CLIOptions) => PossiblePromise<TResult>
 
 /**
- * Fills what a user config leaves out: `adapterOas()`, and `false` for `output.barrel`, `output.format` and `output.lint`.
- * `unplugin-kubb` applies the same defaults in `src/unplugin/apply-defaults.ts`.
- * A JavaScript config can hold anything, such as `null`. The config loader reports a value that is not an object.
+ * Adds `adapterOas()` when a config sets no adapter. `createKubb` of `@kubb/core` fills in the other defaults, and cannot
+ * import the adapter itself. A JavaScript config can hold anything, such as `null`. The config loader reports a value that is not an object.
  */
-function withDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TInput> {
+function withAdapter<TInput>(config: UserConfig<TInput>): UserConfig<TInput> {
   if (!isRecord(config)) return config
 
-  return {
-    ...config,
-    adapter: config.adapter ?? adapterOas(),
-    output: { barrel: false, format: false, lint: false, ...config.output },
-  }
+  return { ...config, adapter: config.adapter ?? adapterOas() }
 }
 
 function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TInput> {
   if (Array.isArray(config)) {
-    return config.map(withDefaults)
+    return config.map(withAdapter)
   }
 
-  return withDefaults(config)
+  return withAdapter(config)
 }
 
 /**
- * Defines a Kubb build configuration and fills in defaults for any omitted fields: the OpenAPI adapter, and `output.barrel`,
- * `output.format` and `output.lint` set to `false`.
+ * Defines a Kubb build configuration, and adds the OpenAPI adapter when it sets none.
  *
  * Accepts a config object, an array of configs, a Promise resolving to one,
  * or a function that receives the parsed CLI options and returns any of the

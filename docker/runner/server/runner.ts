@@ -94,7 +94,7 @@ class Runner {
   constructor({ signal }: RunnerOptions) {
     this.#signal = signal
     this.#config = createRuntimeConfig()
-    this.#configLoader = createConfigLoader({ configPath: this.#config.resolvedConfigPath })
+    this.#configLoader = createConfigLoader({ configPath: this.#config.resolvedConfigPath, root: this.#config.root })
     this.#studioUrl = this.#config.studioUrl ?? defaultStudioUrl
     this.#replicaIndex = Number.parseInt(process.env[REPLICA_INDEX_ENV] ?? '0', 10)
   }
