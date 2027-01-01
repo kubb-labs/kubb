@@ -215,6 +215,43 @@ describe('runValidate', () => {
     expect(String(log.mock.calls[0]?.[0])).toMatch(/^✓ kubb validate · spec\.yaml · oas · /)
   })
 
+  it('returns the result and prints nothing with json', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run-validate.ts')
+
+    expect(await run({ input: 'spec.yaml', json: true })).toStrictEqual({ status: 'success', input: 'spec.yaml', adapters: ['oas'], diagnostics: [] })
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('returns a failed validation with its diagnostic and next step with json', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({
+      adapterOas: () => ({
+        name: 'oas',
+        meta: { name: 'oas' },
+        validate: async () => {
+          throw new Error('boom')
+        },
+      }),
+    }))
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { run } = await import('./run-validate.ts')
+
+    const result = await run({ input: 'spec.yaml', json: true })
+
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
+    expect(result).toMatchObject({
+      status: 'failed',
+      adapters: ['oas'],
+      diagnostics: [{ code: 'KUBB_ADAPTER_FAILED', severity: 'error' }],
+      next: 'fix the spec, then run `kubb validate` again',
+    })
+    expect(log).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  })
+
   it('leaves the token of a URL input out of what it prints', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
@@ -248,5 +285,32 @@ describe('runValidate', () => {
     expect(text).toContain('broken https://example.com/config. Validating')
     expect(text).toContain("without the config's adapter")
     expect(validate).toHaveBeenCalledOnce()
+  })
+
+  it('names every adapter that read the spec in a failed result', async () => {
+    const adapter = (name: string, fails: boolean) =>
+      `{ name: '${name}', meta: { name: '${name}' }, validate: async () => { ${fails ? "throw new Error('boom')" : ''} } }`
+    await writeFile(
+      join(cwd, 'kubb.config.mjs'),
+      `export default [{ input: 'a.yaml', adapter: ${adapter('first', false)} }, { input: 'a.yaml', adapter: ${adapter('second', true)} }]`,
+    )
+    const { run } = await import('./run-validate.ts')
+
+    const result = await run({ input: 'spec.yaml', json: true })
+
+    process.exitCode = undefined
+    expect(result).toMatchObject({ status: 'failed', adapters: ['first', 'second'] })
+  })
+
+  it('returns the warning for a skipped config in the result with json, and prints none', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
+    await writeFile(join(cwd, 'kubb.config.mjs'), "throw new Error('broken')")
+    using warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { run } = await import('./run-validate.ts')
+
+    const result = await run({ input: 'spec.yaml', json: true })
+
+    expect(result).toMatchObject({ status: 'success', diagnostics: [{ code: 'KUBB_CONFIG_FAILED', severity: 'warning' }] })
+    expect(warn).not.toHaveBeenCalled()
   })
 })

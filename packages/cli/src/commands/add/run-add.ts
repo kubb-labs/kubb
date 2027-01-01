@@ -2,14 +2,13 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@kubb/core/internal'
-import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@kubb/core/internal/terminal'
+import { exitCodeOf, logBlock, logError, logStep, logWarn, withSpinner } from '@kubb/core/internal/terminal'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, readInstalledPackages } from '@kubb/core'
 import type { ExtensionManifest, InstalledPackage, RegistryDetail, RegistryEntry } from '@kubb/core'
-import { createSummary } from '../../ui/command-summary.ts'
-import type { Summary } from '../../ui/command-summary.ts'
+import type { CommandResult, Summary } from '../../ui/command-summary.ts'
 import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, REGISTRY_URL, summarize } from '../../registry/registry.ts'
-import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extension-steps.ts'
+import { confirmEntry, failedEdit, forEachId, pickExtensions, startCommand, toRegistryIds } from '../extension-steps.ts'
 import type { StepOptions, StepResult } from '../extension-steps.ts'
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager } from '../../package-manager/package-manager.ts'
@@ -24,6 +23,10 @@ export type AddOptions = {
   yes: boolean
   install: boolean
   dryRun?: boolean | undefined
+  /**
+   * Prints nothing and returns the result, for `--json`.
+   */
+  json?: boolean | undefined
 }
 
 type ConfigTarget = Pick<RegistryDetail, 'artifact' | 'manifest'>
@@ -419,14 +422,13 @@ async function addEntry({ entry, plannedSource, summary, ...context }: AddContex
  * plugin to `kubb.config.ts`. An adapter is printed as a snippet instead. Runs the ids one at a time, each
  * after the plugins it needs. Refuses an extension outside the running Kubb or Node.js version. Then installs the
  * `runtimeDependencies` the project lacks, and sets exit code 3 when only that fails. With `dryRun`, stops after each preview.
+ * With `json`, returns the result and prints nothing.
  */
-export async function run({ ids, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
-  const cwd = process.cwd()
-  const summary = createSummary(process.hrtime())
-  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Add ')) })
+export async function run({ ids, configPath, yes, install, dryRun = false, json = false }: AddOptions): Promise<CommandResult | undefined> {
+  const { cwd, report, summary } = startCommand({ command: 'add', yes, dryRun, json })
 
   try {
-    const named = toRegistryIds({ command: 'add', ids, yes })
+    const named = toRegistryIds({ command: 'add', ids, yes, json })
     const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex() })
     const picked = named.length ? named : await pickToAdd({ entries, cwd, summary })
     const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
@@ -436,6 +438,7 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
       ids: inDependencyOrder({ ids: picked, entries }),
       entries,
       summary,
+      report,
       step: (options) => addEntry({ ...context, ...options }),
     })
   } catch (error) {
@@ -443,4 +446,6 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
     summary('Add failed', 'failed', ['  No changes made'])
     process.exitCode = exitCodeOf(error)
   }
+
+  return report?.result({ dryRun })
 }

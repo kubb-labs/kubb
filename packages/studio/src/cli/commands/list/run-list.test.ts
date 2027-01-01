@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startWorkerServer } from '../../background.ts'
 import type { WorkerServerResult } from '../../background.ts'
 import { getProjectRoot } from '../../credentials.ts'
-import { formatStudioRows, formatUptime, listStudioProjects } from './run-list.ts'
+import { formatStudioRows, formatUptime, listStudioProjects, run } from './run-list.ts'
 
 let home: string
 let worker: WorkerServerResult | undefined
@@ -67,6 +67,15 @@ describe('listStudioProjects', () => {
 
   it('returns nothing when no project is paired', async () => {
     expect(await listStudioProjects()).toStrictEqual([])
+  })
+})
+
+describe('run', () => {
+  it('returns the projects and prints nothing with json', async () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    expect(await run({ json: true })).toStrictEqual([])
+    expect(log).not.toHaveBeenCalled()
   })
 })
 

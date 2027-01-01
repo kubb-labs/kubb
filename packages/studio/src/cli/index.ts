@@ -42,14 +42,3 @@ export const command: StudioCommand = define({
     push: pushCommand,
   },
 })
-
-/**
- * Sends `kubb studio --flag value` to `kubb studio run`, the same runner. gunshi picks a
- * subcommand from the first token that is not a flag, so `--url http://…` would read the URL as one.
- */
-export function routeStudioFlags(args: Array<string>): Array<string> {
-  const [name, next] = args
-  if (name !== 'studio' || !next?.startsWith('-') || next === '--help' || next === '-h') return args
-
-  return ['studio', 'run', ...args.slice(1)]
-}

@@ -140,9 +140,9 @@ function canDrawMascot(version: string, command: string): boolean {
 }
 
 /**
- * Whether a command opens with the mascot. Only the long-running ones do: `generate`, a Studio
- * session or pairing, and `add` or `update` while they ask questions. Quick commands print only
- * their result.
+ * Whether the CLI prints the mascot before a command runs. Only the long-running ones get it: a Studio
+ * session or pairing, and `add`, `update` or `init` while they ask questions. Quick commands print only
+ * their result, and `generate` plays its own animated banner.
  */
 export function wantsBanner({ commandPath, values }: { commandPath: ReadonlyArray<string>; values: Record<string, unknown> }): boolean {
   const [command, subCommand] = commandPath
@@ -150,7 +150,7 @@ export function wantsBanner({ commandPath, values }: { commandPath: ReadonlyArra
   if (command === 'studio') return subCommand === undefined || subCommand === 'start' || subCommand === 'pair'
   if (command === 'add' || command === 'update' || command === 'init') return isInteractiveRun({ yes: values.yes, dryRun: values.dryRun ?? values['dry-run'] })
 
-  return command === undefined || command === 'generate'
+  return false
 }
 
 /**

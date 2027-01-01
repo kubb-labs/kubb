@@ -7,6 +7,7 @@ import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { registryEntry, registryIndex, stubFetch } from '../../registry/testing.ts'
 import { PackageManager } from '../../package-manager/package-manager.ts'
+import { releaseOutput } from '@kubb/core/internal/terminal'
 import { run } from './run-init.ts'
 
 vi.mock('@clack/prompts', async (importOriginal) => ({
@@ -52,6 +53,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  releaseOutput()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.mocked(clack.confirm).mockClear()
@@ -90,6 +92,16 @@ describe('kubb init', () => {
     expect(output.at(-1)).toBe('Kubb is set up, but the first run failed. Fix the error, then run npm run generate.')
     expect(vi.mocked(clack.select)).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
+  })
+
+  it('returns what it set up with json, and prints nothing', async () => {
+    const result = await run({ yes: true, input: './openapi.yaml', plugins: 'ts', output: 'src/api', dryRun: off, json: true })
+
+    expect(output).toStrictEqual([])
+    expect(install).toHaveBeenCalledOnce()
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs()]')
+    // The first run fails here, since the plugin is not installed for real.
+    expect(result).toMatchObject({ status: 'warning', dryRun: false, outcomes: [{ status: 'warning', message: 'First run failed' }] })
   })
 
   it('leaves a runtime library the project lists at its version', async () => {

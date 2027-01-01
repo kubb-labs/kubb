@@ -21,13 +21,14 @@ npx kubb init [options]
 
 ## Options
 
-| Flag                    | Default | What it does                                               |
-| ----------------------- | ------- | ---------------------------------------------------------- |
-| `--yes`, `-y`           | `false` | Uses the defaults, without prompts or a review             |
-| `--input`, `-i <path>`  |         | Spec path or URL                                           |
-| `--output`, `-o <path>` |         | Output folder                                              |
-| `--plugins <ids>`       |         | Comma-separated plugins, such as `ts,zod`                  |
-| `--dry-run`             | `false` | Runs the wizard without installing, writing, or generating |
+| Flag                    | Default | What it does                                                                        |
+| ----------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `--yes`, `-y`           | `false` | Uses the defaults, without prompts or a review                                      |
+| `--input`, `-i <path>`  |         | Spec path or URL                                                                    |
+| `--output`, `-o <path>` |         | Output folder                                                                       |
+| `--plugins <ids>`       |         | Comma-separated plugins, such as `ts,zod`                                           |
+| `--dry-run`             | `false` | Runs the wizard without installing, writing, or generating                          |
+| `--json`                | `false` | Prints [the result as JSON](/docs/6.x/reference/commands#setup-json). Needs `--yes` |
 
 - `--plugins` takes [registry ids](/docs/6.x/reference/commands#ids) or short names. An unknown or unsupported id stops `kubb init`.
 - `--input`, `--output`, and `--plugins` each skip their question. All three together also skip the review.

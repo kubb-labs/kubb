@@ -40,12 +40,13 @@ With several ids:
 
 ## Options {#options}
 
-| Flag                    | Default | What it does                                           |
-| ----------------------- | ------- | ------------------------------------------------------ |
-| `--config`, `-c <path>` |         | Kubb config to edit                                    |
-| `--yes`, `-y`           | `false` | Skips the confirmation. Needs an id                    |
-| `--no-uninstall`        |         | Edits the config only, and keeps the package installed |
-| `--dry-run`             | `false` | Shows what would be uninstalled or written, then stops |
+| Flag                    | Default | What it does                                                                                                  |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `--config`, `-c <path>` |         | Kubb config to edit                                                                                           |
+| `--yes`, `-y`           | `false` | Skips the confirmation. Needs an id                                                                           |
+| `--no-uninstall`        |         | Edits the config only, and keeps the package installed                                                        |
+| `--dry-run`             | `false` | Shows what would be uninstalled or written, then stops                                                        |
+| `--json`                | `false` | Prints [the result as JSON](/docs/6.x/reference/commands#setup-json). Needs an id, and `--yes` or `--dry-run` |
 
 ## Examples
 
@@ -67,7 +68,7 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 Without ids, `kubb remove` lists the installed registry extensions, in the same [picker](/docs/6.x/reference/commands/add#add-search) as `kubb add`.
 
 - The list leaves out adapters and the extensions that ship with `kubb`.
-- The list needs a terminal. Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code `2`.
+- The list needs a person at a terminal. Without ids, `--yes`, a run outside a terminal, such as in CI, or a run by an AI coding agent exits with code `2`.
 
 ## What it removes
 

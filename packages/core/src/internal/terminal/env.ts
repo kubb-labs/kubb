@@ -28,7 +28,38 @@ export function canUseTTY(): boolean {
  * pseudo-TTY, so it never gets them.
  */
 export function isRichOutput(): boolean {
-  return canUseTTY() && !isAgent()
+  return !captured && canUseTTY() && !isAgent()
+}
+
+/**
+ * A line a command logged while its output is captured.
+ */
+export type CapturedLine = { level: 'info' | 'warn' | 'error' | 'step'; message: string }
+
+let captured: Array<CapturedLine> | null = null
+
+/**
+ * Stops the log helpers from printing for the rest of the process and returns the lines they log from now on.
+ * A command that prints its result as JSON calls it, since that result owns stdout.
+ */
+export function captureOutput(): Array<CapturedLine> {
+  captured ??= []
+
+  return captured
+}
+
+/**
+ * The lines captured since {@link captureOutput}, or `null` while the log helpers print.
+ */
+export function capturedOutput(): Array<CapturedLine> | null {
+  return captured
+}
+
+/**
+ * Prints again. For tests, which share one process.
+ */
+export function releaseOutput(): void {
+  captured = null
 }
 
 /**
@@ -39,9 +70,9 @@ export function isAgent(): boolean {
   return getAgentProfile().isAgent
 }
 
-/** Whether a run stops to ask something: no `--yes`, no `--dry-run`, and a person at a terminal. */
+/** Whether a run stops to ask something: no `--yes`, no `--dry-run`, and a person at a terminal. An AI coding agent cannot answer, even over a pseudo-TTY. */
 export function isInteractiveRun({ yes, dryRun }: { yes?: unknown; dryRun?: unknown }): boolean {
-  return !yes && !dryRun && (process.stdin.isTTY ?? false)
+  return !yes && !dryRun && (process.stdin.isTTY ?? false) && !isAgent()
 }
 
 /**

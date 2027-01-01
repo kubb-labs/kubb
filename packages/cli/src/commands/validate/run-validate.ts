@@ -4,7 +4,16 @@ import { styleText } from 'node:util'
 import { findConfigFile, loadConfigs } from '@kubb/core/internal'
 import { exitCodeOf, isRichOutput, locateDiagnostics, trackRun } from '@kubb/core/internal/terminal'
 import { formatMs, getElapsedMs, loadModule, pluralize, redactUrl, redactUrls, toError } from '@internals/utils'
-import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
+import {
+  type Config,
+  checkoutGitInput,
+  type Diagnostic,
+  type DiagnosticPosition,
+  Diagnostics,
+  type ProblemDiagnostic,
+  getInputKind,
+  type SerializedDiagnostic,
+} from '@kubb/core'
 import { version } from '../../../package.json'
 import { logCommandSummary } from '../../ui/command-summary.ts'
 
@@ -14,6 +23,25 @@ export type ValidateOptions = {
    */
   input: string
   configPath?: string | undefined
+  /**
+   * Prints nothing, for a caller that prints the returned result itself, as `--json` does.
+   * @default false
+   */
+  json?: boolean | undefined
+}
+
+/**
+ * What `kubb validate --json` prints: whether the spec passed, and each problem with where it sits in the spec.
+ */
+export type ValidateResult = {
+  status: 'success' | 'failed'
+  /** The spec as it was passed, with the credentials of a URL left out. */
+  input: string
+  /** The names of the adapters that read the spec. */
+  adapters: Array<string>
+  diagnostics: Array<SerializedDiagnostic & { position?: DiagnosticPosition }>
+  /** What to fix before the next run. Only on a failed result. */
+  next?: string
 }
 
 type Target = { adapter: Config['adapter']; input: string; root: string }
@@ -43,31 +71,38 @@ function isMissingAdapter(error: unknown): boolean {
   return /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(toError(error).message)
 }
 
-// Without the config, its adapter does not apply, so the user has to know. On stderr, since stdout holds the result.
-function warnSkippedConfig(error: unknown): void {
+// Without the config, its adapter does not apply, so the user has to know.
+function skippedConfigWarning(error: unknown): ProblemDiagnostic {
   const { code, message, cause } = Diagnostics.from(error)
   const reason = redactUrls(cause ? `${message}: ${cause.message}` : message).replace(/\.$/, '')
 
-  const diagnostic: ProblemDiagnostic = {
+  return {
     code,
     severity: 'warning',
     message: `${reason}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter.`,
     help: 'Fix the config, or pass it with `--config` to stop when it does not load.',
   }
-  console.warn(Diagnostics.format(diagnostic, { audience: isRichOutput() ? 'human' : 'agent' }).join('\n'))
 }
 
 /**
  * The adapter and input pairs to validate: one per unique pair in the config, or `@kubb/adapter-oas` when no config
- * exists.
+ * exists. A config found by search that does not load goes to `onWarning`.
  */
-async function loadTargets({ input, configPath }: { input: string; configPath?: string | undefined }): Promise<Array<Target>> {
+async function loadTargets({
+  input,
+  configPath,
+  onWarning,
+}: {
+  input: string
+  configPath?: string | undefined
+  onWarning: (warning: ProblemDiagnostic) => void
+}): Promise<Array<Target>> {
   const configFile = configPath ?? findConfigFile()
   // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
   const loaded = configFile
     ? await loadConfigs({ configPath: configFile, input, loadModule }).catch((error: unknown) => {
         if (configPath) throw error
-        warnSkippedConfig(error)
+        onWarning(skippedConfigWarning(error))
         return undefined
       })
     : undefined
@@ -148,36 +183,40 @@ function printFailed({
 }
 
 /**
- * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists.
- * Exits the process with code 1 on validation failure or missing dependency.
+ * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists, and prints the result
+ * unless `json`. Sets the exit code to 1 on validation failure or missing dependency.
  */
-export async function run({ input, configPath }: ValidateOptions): Promise<void> {
+export async function run({ input, configPath, json = false }: ValidateOptions): Promise<ValidateResult> {
   const hrStart = process.hrtime()
   const plain = !isRichOutput()
+  // `--json` prints nothing here: gunshi prints the returned result.
+  const output = json ? 'none' : plain ? 'plain' : 'rich'
   const report = trackRun({ command: 'validate', hrStart, version })
+  const warnings: Array<ProblemDiagnostic> = []
+  // On stderr, since stdout holds the result. `--json` has the warning in the result instead.
+  const onWarning = (warning: ProblemDiagnostic) => {
+    warnings.push(warning)
+    if (output !== 'none') console.warn(Diagnostics.format(warning, { audience: plain ? 'agent' : 'human' }).join('\n'))
+  }
   let current: Target | undefined
+  // Every adapter that got the spec, so a failed result also names the ones that passed before it.
+  const attempted = new Set<string>()
 
   try {
-    const targets = await loadTargets({ input, configPath })
+    const targets = await loadTargets({ input, configPath, onWarning })
     for (const target of targets) {
       current = target
-      if (!target.adapter) {
-        throw new Diagnostics.Error({
-          code: Diagnostics.code.adapterRequired,
-          severity: 'error',
-          message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
-        })
-      }
-      await validateTarget({ adapter: target.adapter, input: target.input })
+      const adapter = requireAdapter(target)
+      attempted.add(adapter.name)
+      await validateTarget({ adapter, input: target.input })
     }
     await report({ status: 'success' })
 
-    if (!plain) {
-      printPassed({ input, targets, hrStart })
-      return
-    }
-    const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
-    printPlainResult({ status: 'success', input, adapters, hrStart, diagnostics: [] })
+    const adapters = [...attempted]
+    if (output === 'rich') printPassed({ input, targets, hrStart })
+    if (output === 'plain') printPlainResult({ status: 'success', input, adapters, hrStart, diagnostics: [] })
+
+    return { status: 'success', input: redactUrl(input), adapters, diagnostics: warnings.map((warning) => Diagnostics.serialize(warning)) }
   } catch (error) {
     const { diagnostic, adapterName, missingAdapter } = describeFailure({ error, current })
     await report({ status: 'failed', diagnostics: [diagnostic] })
@@ -189,13 +228,32 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       root: current?.root ?? process.cwd(),
       diagnostics: [diagnostic],
     })
-    if (!plain) {
-      printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
-      return
-    }
+    const position = positions.get(diagnostic)
+    if (adapterName) attempted.add(adapterName)
+    const adapters = [...attempted]
     const nextStep = failureNextStep({ current, missingAdapter })
-    printPlainResult({ status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions, nextStep })
+    if (output === 'rich') printFailed({ error, diagnostic, position, input, adapterName, missingAdapter, hrStart })
+    if (output === 'plain') printPlainResult({ status: 'failed', input, adapters, hrStart, diagnostics: [diagnostic], positions, nextStep })
+
+    return {
+      status: 'failed',
+      input: redactUrl(input),
+      adapters,
+      diagnostics: [...warnings.map((warning) => Diagnostics.serialize(warning)), { ...Diagnostics.serialize(diagnostic), ...(position && { position }) }],
+      next: `${nextStep}, then run \`kubb validate\` again`,
+    }
   }
+}
+
+/** The adapter of a target. A config without one cannot validate, so that throws. */
+function requireAdapter(target: Target): NonNullable<Target['adapter']> {
+  if (target.adapter) return target.adapter
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.adapterRequired,
+    severity: 'error',
+    message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
+  })
 }
 
 // A missing fallback adapter gets the install command as its fix, so the plain text shows it too.

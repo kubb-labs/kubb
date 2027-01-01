@@ -40,12 +40,13 @@ With several ids:
 
 ## Options {#options}
 
-| Flag                    | Default | What it does                                              |
-| ----------------------- | ------- | --------------------------------------------------------- |
-| `--config`, `-c <path>` |         | Kubb config to edit                                       |
-| `--yes`, `-y`           | `false` | Skips the confirmation. Needs an id                       |
-| `--no-install`          |         | Edits the config only. A plugin is still added            |
-| `--dry-run`             | `false` | Shows what the command would install or write, then stops |
+| Flag                    | Default | What it does                                                                                                  |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `--config`, `-c <path>` |         | Kubb config to edit                                                                                           |
+| `--yes`, `-y`           | `false` | Skips the confirmation. Needs an id                                                                           |
+| `--no-install`          |         | Edits the config only. A plugin is still added                                                                |
+| `--dry-run`             | `false` | Shows what the command would install or write, then stops                                                     |
+| `--json`                | `false` | Prints [the result as JSON](/docs/6.x/reference/commands#setup-json). Needs an id, and `--yes` or `--dry-run` |
 
 ## Examples
 
@@ -83,7 +84,7 @@ Without ids, `kubb add` lists the registry extensions the project has not instal
 
 - `(community)` marks an extension from outside `kubb-labs`.
 - The list leaves out extensions that ship with `kubb`, and those that do not support your Kubb or Node.js version.
-- The list needs a terminal. Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code `2`.
+- The list needs a person at a terminal. Without ids, `--yes`, a run outside a terminal, such as in CI, or a run by an AI coding agent exits with code `2`.
 
 ## Required plugins {#add-required-plugins}
 

@@ -33,6 +33,9 @@ minimumReleaseAgeExclude:
   - "kubb"
   - "unplugin-kubb"
   - "unkernel"
+  # gunshi 1.0.0 went out on 2026-12-31. Remove both lines once it is older than 48 hours.
+  - "gunshi"
+  - "@gunshi/*"
 pmOnFail: warn
 resolutionMode: highest
 packageExtensions:

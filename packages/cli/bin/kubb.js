@@ -22,7 +22,6 @@ try {
   const { run } = await import('../dist/index.js')
   await run(process.argv.slice(2))
 } catch (err) {
-  // The `onErrorCommand` hook already printed an argument error, which arrives as an AggregateError.
-  if (!(err instanceof AggregateError)) console.error(err)
+  console.error(err)
   process.exit(1)
 }

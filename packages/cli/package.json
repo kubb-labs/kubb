@@ -39,6 +39,7 @@
   "files": [
     "dist",
     "bin",
+    "skills",
     "!/**/**.test.**",
     "!/**/__tests__/**",
     "!/**/__snapshots__/**"
@@ -65,17 +66,18 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@gunshi/plugin-completion": "^1.0.0",
     "@kubb/core": "workspace:*",
     "jiti": "^2.7.0"
   },
   "devDependencies": {
     "@clack/core": "^1.6.1",
     "@clack/prompts": "^1.9.1",
-    "@gunshi/plugin-dryrun": "^0.37.3",
+    "@gunshi/plugin-dryrun": "^1.0.0",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/studio": "workspace:*",
-    "gunshi": "^0.37.3",
+    "gunshi": "^1.0.0",
     "package-manager-detector": "^1.10.0",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0"
