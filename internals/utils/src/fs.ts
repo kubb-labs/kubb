@@ -1,5 +1,5 @@
-import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
-import { access, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFile, readFileSync, writeFileSync } from 'node:fs'
+import { access, lstat, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { getErrorCode } from './errors.ts'
 import { settled } from './promise.ts'
@@ -130,16 +130,13 @@ export async function writeRaw(path: string, content: string): Promise<void> {
     await Bun.write(resolved, content)
     return
   }
+  // Generated files are small, and a small write is faster on the main thread than a thread-pool round trip.
   try {
-    await new Promise<void>((resolvePromise, reject) =>
-      writeFile(resolved, content, { encoding: 'utf-8' }, (error) => (error ? reject(error) : resolvePromise())),
-    )
+    writeFileSync(resolved, content)
   } catch (error) {
     if (getErrorCode(error) !== 'ENOENT') throw error
-    await mkdir(dirname(resolved), { recursive: true })
-    await new Promise<void>((resolvePromise, reject) =>
-      writeFile(resolved, content, { encoding: 'utf-8' }, (retryError) => (retryError ? reject(retryError) : resolvePromise())),
-    )
+    mkdirSync(dirname(resolved), { recursive: true })
+    writeFileSync(resolved, content)
   }
 }
 
