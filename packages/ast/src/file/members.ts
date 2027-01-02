@@ -1,6 +1,6 @@
-import { dirname, isAbsolute, relative } from 'node:path'
+import { dirname, isAbsolute } from 'node:path'
 import process from 'node:process'
-import { BoundedMap, memo } from '@internals/utils'
+import { BoundedMap, memo, relativePath } from '@internals/utils'
 import type { ExportNode, ImportNode, ModuleName, SourceNode, Space } from '../nodes/file.ts'
 
 /**
@@ -44,7 +44,7 @@ export function getRelativePath(root: string, filePath: string): string {
   const rootKey = isAbsolute(root) && isAbsolute(filePath) ? root : `${process.cwd()}\u0000${root}`
   const byPath = memo(specifierCache, rootKey, () => new Map<string, string>())
   return memo(byPath, filePath, () => {
-    const specifierPath = relative(dirname(root), filePath).replaceAll('\\', '/')
+    const specifierPath = relativePath(dirname(root), filePath).replaceAll('\\', '/')
     return specifierPath.startsWith('../') ? specifierPath : `./${specifierPath}`
   })
 }

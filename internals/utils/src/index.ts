@@ -29,6 +29,7 @@ export { isKeyOf, isObject, isRecord, keysOf, pickStrings, recordOf } from './ob
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, nextTurn, settled, wait } from './promise.ts'
 export { formatMs, getElapsedMs } from './time.ts'
+export { relativePath } from './relative-path.ts'
 export type { RenamerAssignOptions, RenamerEmits } from './renamer.ts'
 export { createRenamer, Renamer } from './renamer.ts'
 export { isCIEnvironment, runtime } from './runtime.ts'

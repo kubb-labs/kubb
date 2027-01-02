@@ -3,6 +3,7 @@ import { access, lstat, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { getErrorCode } from './errors.ts'
 import { settled } from './promise.ts'
+import { isResolvedPath, relativePath } from './relative-path.ts'
 import { runtime } from './runtime.ts'
 
 /**
@@ -203,7 +204,7 @@ export function toPosixPath(filePath: string): string {
  * A generated file's path relative to `root`, with forward slashes. Events, Studio generations, and CI builds name files by it.
  */
 export function relativeStoragePath({ root, filePath }: { root: string; filePath: string }): string {
-  return toPosixPath(isAbsolute(filePath) ? relative(resolve(root), filePath) : filePath)
+  return toPosixPath(isAbsolute(filePath) ? relativePath(root, filePath) : filePath)
 }
 
 export type RootPatternOptions = {
@@ -246,6 +247,8 @@ export function createRootPattern({ root, pathApi = { parse, sep } }: RootPatter
  * isPathInside('../other', '.')    // false — escapes the root
  */
 export function isPathInside(path: string, parent: string): boolean {
+  if (isResolvedPath(parent) && isResolvedPath(path) && path.startsWith(`${parent}/`)) return true
+
   const resolvedPath = resolve(path)
   const resolvedParent = resolve(parent)
   if (resolvedPath === resolvedParent) {

@@ -347,4 +347,13 @@ describe('FileManager#replace', () => {
     expect(fileManager.files.map((file) => file.path)).toStrictEqual(['/src/a.ts', '/src/b.ts'])
     expect(fileManager.get('/src/a.ts')?.sources).toHaveLength(1)
   })
+
+  it('merges a file added after it into the one it put in place', () => {
+    const fileManager = new FileManager()
+    fileManager.replace(makeFile('/src/a.ts', 'rewritten'))
+
+    fileManager.add(makeFile('/src/a.ts', 'added'))
+
+    expect(fileManager.get('/src/a.ts')?.sources).toHaveLength(2)
+  })
 })

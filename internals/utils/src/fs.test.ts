@@ -153,6 +153,8 @@ describe('isPathInside', () => {
   it('resolves relative and dot inputs before comparing', () => {
     expect(isPathInside('./src/gen', '.')).toBe(true)
     expect(isPathInside('.', './src/gen')).toBe(false)
+    // An empty path is the working directory, not the root of the disk.
+    expect(isPathInside('/elsewhere/pet.ts', '')).toBe(false)
   })
 
   it('keeps a child whose name starts with two dots inside', () => {

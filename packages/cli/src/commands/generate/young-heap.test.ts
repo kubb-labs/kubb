@@ -7,6 +7,7 @@ describe('withSmallYoungHeap', () => {
 
   beforeEach(() => {
     vi.stubEnv('NODE_OPTIONS', '')
+    vi.spyOn(process, 'execArgv', 'get').mockReturnValue([])
     setFlags.mockReset()
   })
 
@@ -41,5 +42,48 @@ describe('withSmallYoungHeap', () => {
 
     await expect(withSmallYoungHeap(async () => 'done')).resolves.toBe('done')
     expect(setFlags).not.toHaveBeenCalled()
+  })
+
+  describe('on a large run', () => {
+    const MB = 1024 * 1024
+    const heapStatistics = vi.spyOn(v8, 'getHeapStatistics')
+    const spaceStatistics = vi.spyOn(v8, 'getHeapSpaceStatistics')
+    const setHeap = ({ used, young }: { used: number; young: number }) => {
+      heapStatistics.mockReturnValue({ used_heap_size: used * MB } as v8.HeapInfo)
+      spaceStatistics.mockReturnValue([{ space_name: 'new_space', space_size: young * MB } as v8.HeapSpaceInfo])
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('lets the heap grow up to 32 MB, then checks no more', async () => {
+      await withSmallYoungHeap(async () => {
+        setHeap({ used: 120, young: 8 })
+        vi.advanceTimersByTime(100)
+        expect(setFlags.mock.calls).toStrictEqual([['--semi-space-growth-factor=1']])
+
+        setHeap({ used: 200, young: 8 })
+        vi.advanceTimersByTime(25)
+        expect(setFlags).toHaveBeenLastCalledWith('--semi-space-growth-factor=2')
+
+        setHeap({ used: 200, young: 32 })
+        vi.advanceTimersByTime(25)
+        expect(setFlags).toHaveBeenLastCalledWith('--semi-space-growth-factor=1')
+        expect(vi.getTimerCount()).toBe(0)
+      })
+    })
+
+    it('stops the checks when the task ends first', async () => {
+      setHeap({ used: 120, young: 8 })
+
+      await withSmallYoungHeap(async () => 'done')
+
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })

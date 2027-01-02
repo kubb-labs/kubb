@@ -1,4 +1,5 @@
-import { isAbsolute, relative, resolve } from 'node:path'
+import { isAbsolute, resolve } from 'node:path'
+import { relativePath } from '@internals/utils'
 import { Diagnostics } from '../../diagnostics/diagnostics.ts'
 import type { ChangedFile, GenerationResult, Versions } from '../generation/generation-result.ts'
 
@@ -62,7 +63,7 @@ export type Report = {
 
 function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile>; root: string }): Array<ChangedFile> {
   return files
-    .map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path }))
+    .map((file) => ({ ...file, path: isAbsolute(file.path) ? relativePath(root, file.path) : file.path }))
     .toSorted((a, b) => a.path.localeCompare(b.path))
 }
 

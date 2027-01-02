@@ -493,9 +493,7 @@ export function createTemplateContext(generation: Generation, plugin: Normalized
     base: {
       config: generation.config,
       signal: generation.signal,
-      get root(): string {
-        return getOutputDir(generation.config)
-      },
+      root: getOutputDir(generation.config),
       plugin,
       getPlugin: (name: string) => generation.plugins.get(name),
       // Close over the owning plugin so a missing dependency error names who required it.
