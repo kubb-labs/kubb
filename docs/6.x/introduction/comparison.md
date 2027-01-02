@@ -23,22 +23,23 @@ navigation:
 
 ## Speed, CPU time, and memory
 
-Each tool generates types, Zod schemas, and a fetch client from specs of 0.1 to 31 MB. The runs used Kubb 5.41.5, not v6.
+Each tool generates types, Zod schemas, and a fetch client from specs of 0.1 to 33 MB.
 
-- Kubb is fastest on every spec, but ties HeyAPI on the 1.1 MB spec with multiple files.
-- Against HeyAPI, with one file per generator, Kubb is 1.3 to 1.9× faster and uses up to 2.3× less memory.
-- Against orval, with multiple files, Kubb is up to 3.4× faster. orval uses less CPU on the 1.1 MB spec.
-- With one file, orval is within 3% of Kubb on the 1.1 and 31 MB specs, and uses slightly less CPU and memory on the latter.
+- Kubb is fastest on every spec. HeyAPI comes closest on the 1.2 MB spec with multiple files, where it takes 8% longer.
+- Against HeyAPI, with one file per generator, Kubb is 1.6 to 2.9× faster and uses 1.9 to 2.5× less memory.
+- Against orval, Kubb is 1.3 to 1.4× faster with one file, and 1.3 to 2.4× faster with multiple files.
+- orval uses 4 to 7% less memory on the 33 MB spec. Kubb uses less on the smaller ones.
 
-::tool-benchmark
+::tool-benchmark{version="6.x"}
 ::
 
-::collapsible{name="how we measured, in December 2026"}
+::collapsible{name="how we measured, in January 2027"}
 
-- Median of five runs, or three on the two largest specs. Node 22, Linux x64, 4 cores.
-- kubb 5.41.5 (`plugin-ts` 6.0.14, `plugin-zod` 5.14.2, `plugin-fetch` 6.9.1), `@hey-api/openapi-ts` 0.99.0, orval 8.52.0.
+- Median of ten runs, five on the 11.8 MB spec, or three on the 33 MB spec. Node 24, Linux x64, 4 cores.
+- Kubb v6 and its plugins built from `main`, after 6.0.0-beta.3, `@hey-api/openapi-ts` 0.99.0, orval 8.57.0.
 - Synthetic OpenAPI 3.0 specs with 10 to 2,800 resources, validation off in every tool.
-- Multiple files: Kubb groups by tag, and orval uses `tags-split`. HeyAPI cannot split its output, so its numbers repeat the one-file run.
+- Multiple files: Kubb groups by tag, and orval uses `tags-split`. HeyAPI cannot split its output, so it writes the same 17 files in both tabs.
+- Each tool could use 8 GB of memory (`NODE_OPTIONS=--max-old-space-size=8192`). With the 2.2 GB default of this machine, HeyAPI runs out of memory on the 33 MB spec.
 
 ::
 
