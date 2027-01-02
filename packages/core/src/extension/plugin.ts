@@ -445,7 +445,7 @@ export type RegisteredTemplate = {
  *
  * @internal
  */
-export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<TOptions> & {
+export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Omit<Plugin<TOptions>, 'options'> & {
   name: string
   meta: ExtensionMeta
   dependencies?: Array<PluginName> | ExtensionDependencyRecord | undefined
