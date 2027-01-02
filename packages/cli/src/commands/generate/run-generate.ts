@@ -131,7 +131,8 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
     }
   }
   try {
-    await build().finally(() => {
+    // Around one generation and not the whole command, so watch mode runs no checks while it waits for a change.
+    await withSmallYoungHeap(build).finally(() => {
       generation.close()
       return drawn
     })
@@ -374,9 +375,9 @@ export async function run({
       output: dryRun ? { ...config.output, write: false, format: false as const, lint: false as const, postGenerate: [] } : config.output,
     }))
     const options = { configs: runConfigs, summary }
-    const outcome = await withSmallYoungHeap(async () =>
-      watchMode ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [], warnings: [] } : generate(options),
-    )
+    const outcome = watchMode
+      ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [], warnings: [] }
+      : await generate(options)
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
