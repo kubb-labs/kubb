@@ -32,6 +32,7 @@ import { getBanner } from '../../ui/banner.ts'
 import { isOutdated } from '../../version-check/is-outdated.ts'
 import { getLatestVersion } from '../../version-check/latest-version.ts'
 import { startWatcher } from './watcher.ts'
+import { withSmallYoungHeap } from './young-heap.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
 type FormatterName = Exclude<NonNullable<Config['output']['format']>, 'auto' | false>
@@ -373,9 +374,9 @@ export async function run({
       output: dryRun ? { ...config.output, write: false, format: false as const, lint: false as const, postGenerate: [] } : config.output,
     }))
     const options = { configs: runConfigs, summary }
-    const outcome = watchMode
-      ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [], warnings: [] }
-      : await generate(options)
+    const outcome = await withSmallYoungHeap(async () =>
+      watchMode ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [], warnings: [] } : generate(options),
+    )
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
