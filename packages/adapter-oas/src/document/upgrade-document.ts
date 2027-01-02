@@ -1,9 +1,11 @@
 import { getErrorMessage, isObject, namedMapKeys, readPointer, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
-import { upgrade } from '@scalar/openapi-upgrader'
+import { upgradeFromTwoToThree } from '@scalar/openapi-upgrader/2.0-to-3.0'
 import { isReference } from '@kubb/schema-json'
 import { markLegacyDocument } from './document-version.ts'
+import { isDataKey } from './data-keys.ts'
 import type { Document } from './document.ts'
+import { upgradeOpenApi30 } from './upgrade-openapi-30.ts'
 
 type NormalizerOptions = {
   document: Document
@@ -34,14 +36,7 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
   return node
 }
 
-// Their values are data, not schemas: an `enum` or `const` can hold an object that looks like a schema.
-const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const', 'links'])
-
 const mapKeys = new Set([...namedMapKeys, 'webhooks'])
-
-function isDataKey(key: string): boolean {
-  return dataKeys.has(key) || key.startsWith('x-')
-}
 
 function hasNullType(type: unknown): boolean {
   return type === 'null' || (Array.isArray(type) && type.includes('null'))
@@ -143,12 +138,13 @@ export function upgradeDocument(raw: Record<string, unknown>): Document {
   }
   if ('swagger' in raw) inlinePathRefs(raw, (ref) => readPointer(raw, ref))
 
-  // `upgrade` chains Swagger 2.0 -> 3.0 -> 3.1, leaving documents already on 3.1 untouched.
   const version = raw.openapi ?? raw.swagger
   const declared = String(version)
   const legacy = /^(2|3\.0)(\.|$)/.test(declared)
   try {
-    const document = upgrade(raw, '3.1') as Document
+    // Each step leaves a document of another version as it is.
+    const openapi30: Record<string, unknown> = upgradeFromTwoToThree(raw)
+    const document = (String(openapi30.openapi).startsWith('3.0') ? upgradeOpenApi30(openapi30) : openapi30) as Document
     createNormalizer({ document, legacy }).normalize()
     if (legacy) markLegacyDocument(document)
     return document
