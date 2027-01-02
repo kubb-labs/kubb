@@ -195,25 +195,9 @@ export type PluginType<
 export type ResolverOf<T> = T extends { resolver: infer TResolver } ? (unknown extends TResolver ? Resolver : TResolver) : Resolver
 
 /**
- * A name in `Kubb.ProvideRegistry`, such as `'types'`. A plugin adds its own name to the registry.
- *
- * @example
- * ```ts
- * declare global {
- *   namespace Kubb {
- *     interface ProvideRegistry {
- *       types: ResolverTs
- *     }
- *   }
- * }
- * ```
+ * The resolver a plugin name reads.
  */
-export type ProvideName = keyof Kubb.ProvideRegistry
-
-/**
- * The resolver a plugin name or a provided name reads.
- */
-export type ResolverFor<TName> = TName extends ProvideName ? Extract<Kubb.ProvideRegistry[TName], Resolver> : ResolverOf<ResolvePluginOptions<TName>>
+export type ResolverFor<TName> = ResolverOf<ResolvePluginOptions<TName>>
 
 /**
  * What the `setup` of a plugin gets as its second argument. It only reads. A plugin sets its options, resolver,
@@ -297,17 +281,17 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    */
   memo: Memo
   /**
-   * Get a resolver by plugin name or provided name, typed via `Kubb.PluginRegistry` and `Kubb.ProvideRegistry`. A name that is
-   * neither fails with `KUBB_PLUGIN_NOT_FOUND`.
+   * Get a resolver by plugin name, typed via `Kubb.PluginRegistry`. A name that is not a plugin in the config fails with
+   * `KUBB_PLUGIN_NOT_FOUND`.
    */
-  getResolver: <TName extends PluginName | ProvideName>(name: TName) => ResolverFor<TName>
+  getResolver: <TName extends PluginName>(name: TName) => ResolverFor<TName>
   /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
   resolver: TOptions['resolver']
   /** Resolved options after exclude/include/override filtering. In `finalize`, the plugin's options before those rules. */
   options: NormalizedPlugin<TOptions>['options']
   /**
    * Another plugin's resolver, whose name members return the name plus the import from that plugin's file.
-   * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that offers it in `provides`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
+   * `source` is a plugin name. Without `source`, it wraps the current plugin's resolver. A `source` that is not a plugin in the config fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
    * - an operation node: the plugin's file for that operation
    * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
    *
@@ -319,7 +303,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    * @example
    * `ctx.from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { names: [{ name: 'Pet' }], path } }`
    */
-  from: <TSource extends PluginName | ProvideName = never>(
+  from: <TSource extends PluginName = never>(
     source?: TSource,
   ) => From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>, SourceOptions<TSource, TOptions['resolvedOptions']>>
   /** The printer from the plugin's `printer` factory, or `undefined` without one. */

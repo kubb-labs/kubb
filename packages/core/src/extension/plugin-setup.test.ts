@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { Generation, createMockedAdapter, readResolver } from '../testing.ts'
+import { Generation, createMockedAdapter } from '../testing.ts'
 import type { Config } from '../config/config.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { Resolver } from '../resolver/resolver.ts'
@@ -32,11 +32,6 @@ describe('setup of a plugin', () => {
   it('registers every part it returns and skips the falsy ones, without a warning', async () => {
     const seen: Array<string> = []
     const handlers = false
-    class SharedTypes {
-      resolver(own: Resolver): Resolver {
-        return new Resolver({ pluginName: meta.name, name: (name) => `Shared${own.name(name)}` })
-      }
-    }
     const plugin = defineExtension({
       kind: 'plugin',
       meta,
@@ -55,7 +50,6 @@ describe('setup of a plugin', () => {
             },
           },
         ],
-        provides: { 'shared-types': new SharedTypes() } as never,
         files: [handlers && { baseName: 'none.ts', path: 'gen/none.ts' }, { baseName: 'client.ts', path: 'gen/client.ts' }],
       }),
     })
@@ -64,10 +58,51 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((readResolver({ build: generation, name: 'shared-types' as never, requirePlugin: generation.requirePlugin }) as Resolver).name('Pet')).toBe(
-      'SharedBPet',
-    )
     expect(generation.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
+  })
+
+  it.each([{ types: { resolver: (own: Resolver) => own, priority: 1 } }, { types: false }, 'types'])(
+    'ignores `provides` of a plugin that also supports Kubb 5, for %j',
+    async (provides) => {
+      const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => ({ templates: [template], provides: provides as never }) })())
+
+      expect(problems).toStrictEqual([])
+    },
+  )
+
+  it.each(['from', 'getResolver'] as const)('names the plugin to update when it reads a shared name of Kubb 5 with ctx.%s', async (member) => {
+    const provider = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-ts' },
+      setup: () => ({ templates: [template], provides: { types: { resolver: (own) => own } } }),
+    })
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-client' },
+      setup: () => ({
+        templates: [
+          {
+            kind: 'Schema',
+            render(_node, ctx) {
+              ctx[member]('types')
+              return null
+            },
+          },
+        ],
+      }),
+    })
+
+    const { problems } = await build(provider(), reader())
+
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        code: 'KUBB_PLUGIN_NOT_FOUND',
+        severity: 'error',
+        plugin: 'plugin-client',
+        message: '"plugin-client" needs "types", which is not a plugin in your Kubb config.',
+        help: 'Update "plugin-client" to a version that supports Kubb 6, where plugins no longer share a resolver under a name such as "types". If "types" is a plugin, add it to the `plugins` array in kubb.config.ts.',
+      }),
+    ])
   })
 
   it('accepts a plugin with only finalize, and adds the files it returns', async () => {
@@ -130,7 +165,6 @@ describe('setup of a plugin', () => {
       resolver: [{ name: () => 'A' }],
       macros: Promise.resolve([]),
       templates: [false, template, { kind: 'Schema' }],
-      provides: { types: {} },
       files: [''],
     }
     const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
@@ -140,7 +174,7 @@ describe('setup of a plugin', () => {
         code: 'KUBB_INVALID_PLUGIN_OPTIONS',
         severity: 'error',
         message:
-          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `resolver` must be one resolver, so merge a list with `Resolver.merge`, `macros` must be a list of macros, `templates[2].render` must be a function, `provides.types.resolver` must be a function, `files[0]` must be a file.',
+          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `resolver` must be one resolver, so merge a list with `Resolver.merge`, `macros` must be a list of macros, `templates[2].render` must be a function, `files[0]` must be a file.',
       }),
     ])
   })

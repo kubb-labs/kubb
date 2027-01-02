@@ -429,7 +429,7 @@ These fail with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#
 - A `setup` that returns anything but its [parts](/docs/6.x/reference/kit/plugins#plugin-parts) or nothing. v5 read another object as the options.
 - A plugin or adapter object without `meta: { name }`. A `name` on its own is not enough.
 
-Kubb v6 ignores `provides` and `requires` in [`kubb-extension.json`](/docs/6.x/reference/kit/manifest). Put a plugin that must be in the config in `dependencies`. The [`provides`](/docs/6.x/reference/kit/plugins#provide) part of `setup` still works.
+Kubb v6 ignores `provides` and `requires` in [`kubb-extension.json`](/docs/6.x/reference/kit/manifest). Put a plugin that must be in the config in `dependencies`.
 
 In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only semver ranges. A value such as `latest` makes the manifest invalid.
 
@@ -456,6 +456,7 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 | The types `PluginVisitContext` and `PluginVisitHooks`        | `TemplateContext`, or `FinalizeContext` in `finalize`                                                                                                        |
 | The type `KitSetupContext`                                   | `KubbPluginSetupContext`                                                                                                                                     |
 | The type `KitVisitContext`                                   | `TemplateContext`, or `FinalizeContext` in `finalize`                                                                                                        |
+| `provides` in `setup`, and `Kubb.ProvideRegistry`            | `ctx.from(name)` or `ctx.getResolver(name)` with a plugin name, such as `'plugin-ts'`. Kubb ignores a `provides` that stays for v5.                          |
 | The type `ExtensionManifestCapability`                       | Nothing. Kubb ignores `provides` and `requires` in the manifest.                                                                                             |
 | The paths of `@kubb/ast`, such as `@kubb/ast/http`           | The same name on `ast` from `kubb/kit`, such as `ast.http`                                                                                                   |
 | A value import from `@kubb/ast`, such as `factory`           | The same name on `ast` from `kubb/kit`, such as `ast.factory`                                                                                                |

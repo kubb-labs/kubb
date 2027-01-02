@@ -35,9 +35,6 @@ declare global {
     interface PluginRegistry {
       'plugin-types-test': PluginType<'plugin-types-test', object, ResolvedOptions, TypesResolver>
     }
-    interface ProvideRegistry {
-      'types-test': TypesResolver
-    }
   }
 }
 
@@ -54,8 +51,7 @@ describe('from', () => {
     expectTypeOf<FromTypes['lookup']>().toEqualTypeOf<Map<string, string>>()
   })
 
-  it('types a provided name by its provider and no source as a plain resolver', () => {
-    expectTypeOf<ReturnType<typeof readerCtx.from<'types-test'>>['resolver']>().toEqualTypeOf<FromTypes>()
+  it('types no source as a plain resolver', () => {
     expectTypeOf<ReturnType<typeof readerCtx.from<never>>['resolver']['name']>().toEqualTypeOf<(name: string) => RefName>()
   })
 
@@ -68,11 +64,10 @@ describe('from', () => {
     expectTypeOf(printerContext.from).toExtend<PrinterContext['from']>()
   })
 
-  it('types options by the plugin, and leaves those of a provided name untyped', () => {
+  it('types options by the plugin', () => {
     const ctx = {} as TemplateContext<Kubb.PluginRegistry['plugin-types-test']>
     expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'plugin-types-test'>>['options']>>().toEqualTypeOf<ResolvedOptions | undefined>()
     expectTypeOf<ReturnType<ReturnType<typeof ctx.from<never>>['options']>>().toEqualTypeOf<ResolvedOptions | undefined>()
-    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'types-test'>>['options']>>().toEqualTypeOf<object | undefined>()
   })
 })
 
@@ -92,7 +87,7 @@ describe('Template', () => {
 })
 
 describe('finalize of a plugin', () => {
-  it('types the files, and ctx.getResolver by the plugin or provided name', () => {
+  it('types the files, and ctx.getResolver by the plugin', () => {
     const check = (define: typeof defineExtension) =>
       define({
         kind: 'plugin',
@@ -102,7 +97,6 @@ describe('finalize of a plugin', () => {
             expectTypeOf(files).toEqualTypeOf<ReadonlyArray<FileNode>>()
             expectTypeOf(ctx.adapter).toEqualTypeOf<Adapter | undefined>()
             expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
-            expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
           },
         }),
       })
@@ -120,7 +114,12 @@ describe('setup of a plugin', () => {
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver, templates: [false] }) })
       // @ts-expect-error the resolved options go under `options`
       define<Types>({ kind: 'plugin', meta, setup: () => ({ enum: 'literal' }) })
-      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, provides: { 'types-test': { resolver: (own) => own } } }) })
+      // A plugin that also supports Kubb 5 can keep `provides`, with the type of its own resolver.
+      define<Types>({
+        kind: 'plugin',
+        meta,
+        setup: () => ({ options: { enum: 'literal' }, provides: { types: { resolver: (own) => own.tags(), priority: 1 } } }),
+      })
       // @ts-expect-error `enum` has no such value
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'const' } }) })
       // @ts-expect-error `tags` returns an array

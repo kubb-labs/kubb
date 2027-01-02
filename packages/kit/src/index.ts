@@ -33,7 +33,6 @@ export type {
   PluginType,
   PrinterContext,
   PrinterFactory,
-  ProvideName,
   RefName,
   ResolveOptionsContext,
   Template,

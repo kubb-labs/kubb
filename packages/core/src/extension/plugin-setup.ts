@@ -4,8 +4,7 @@ import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
 import type { Adapter } from './adapter.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template, TemplateContext } from './plugin.ts'
-import type { Resolver } from '../resolver/resolver.ts'
+import type { PluginType, PrinterFactory, ResolverOf, Template, TemplateContext } from './plugin.ts'
 import type { ResolverPatch } from '../resolver/resolver-options.ts'
 
 // Kubb skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
@@ -13,26 +12,6 @@ type Entry<T> = T | false | null | undefined
 
 // `ThisType` in a patch turns off the check that a value has one of its fields, so a list would fit too.
 type NotList = { [Symbol.iterator]?: never }
-
-/**
- * One entry in `provides`: the resolver other plugins read by the name of the entry.
- */
-export type ProvidedPart<TResolver = Resolver, TOwn = Resolver> = {
-  /**
-   * Takes the plugin's own resolver, the one its templates read as `ctx.resolver`, and returns the resolver to offer. Kubb
-   * calls it once per generation, when a template first asks for the name.
-   *
-   * @example
-   * `provides: { types: { resolver: (resolver) => resolver } }`
-   */
-  resolver: (resolver: TOwn) => TResolver
-  /**
-   * The highest priority wins. On a tie, the first provider stays.
-   *
-   * @default 0
-   */
-  priority?: number | undefined
-}
 
 export type Parts<TFactory extends PluginType> = {
   /**
@@ -56,10 +35,9 @@ export type Parts<TFactory extends PluginType> = {
    */
   templates?: Entry<ReadonlyArray<Entry<Template<TFactory>>>>
   /**
-   * Resolvers other plugins read by a shared name, such as `ctx.from('types')`, without naming this plugin.
+   * @deprecated Kubb 6 ignores it. A plugin that also supports Kubb 5 can keep it, so its `resolver` callback stays typed.
    */
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- `Kubb.ProvideRegistry` has no entries until a plugin adds one.
-  provides?: Entry<{ [TName in ProvideName]?: Entry<ProvidedPart<Kubb.ProvideRegistry[TName], ResolverOf<TFactory>>> }>
+  provides?: Entry<Record<string, Entry<{ resolver: (resolver: ResolverOf<TFactory>) => unknown }>>>
   /**
    * Files to add as they are, such as a runtime copied from a template with `copy`.
    */
@@ -87,7 +65,7 @@ export type FinalizeContext<TFactory extends PluginType = PluginType> = Omit<Tem
   adapter: Adapter | undefined
 }
 
-type PartName = keyof Parts<PluginType>
+type PartName = Exclude<keyof Parts<PluginType>, 'provides'>
 
 /**
  * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`,
@@ -150,7 +128,6 @@ const partShape = {
   macros: skippable(listSchema({ entry: objectSchema('a macro'), expected: 'a list of macros' })),
   printer: skippable(functionSchema),
   templates: skippable(listSchema({ entry: templateSchema, expected: 'a list of templates' })),
-  provides: skippable(z.record(z.string(), skippable(z.looseObject({ resolver: functionSchema }, 'an object with a `resolver` function')), 'an object')),
   files: skippable(listSchema({ entry: objectSchema('a file'), expected: 'a list of files' })),
   finalize: skippable(functionSchema),
 } satisfies Record<PartName, z.ZodMiniType>
@@ -165,7 +142,8 @@ const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(',
 // TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options`, `templates`, `files` or `finalize`.
 function shapeProblem(returned: unknown): string | undefined {
   if (!isRecord(returned)) return 'it is not an object'
-  const unknown = Object.keys(returned).filter((key) => !Object.hasOwn(partShape, key))
+  // A plugin that also supports Kubb 5 can still return `provides`, which Kubb 6 ignores.
+  const unknown = Object.keys(returned).filter((key) => !Object.hasOwn(partShape, key) && key !== 'provides')
   if (unknown.length) return `\`${unknown.join('`, `')}\` is not a part`
   if (!('options' in returned) && !('templates' in returned) && !('files' in returned) && !('finalize' in returned)) {
     return 'it has no `options`, `templates`, `files` or `finalize`'

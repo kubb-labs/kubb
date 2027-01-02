@@ -23,11 +23,6 @@ declare global {
     interface PluginRegistry {}
 
     /**
-     * Resolvers a plugin can offer in `provides` under a name, such as `types: ResolverTs`, for `ctx.from(name)` to read.
-     */
-    interface ProvideRegistry {}
-
-    /**
      * Registry of memo key prefixes to the value stored under them, so `memo(`prefix:rest`, compute)`
      * returns that type. Augment it the way `PluginRegistry` is augmented.
      */

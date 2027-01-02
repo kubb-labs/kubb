@@ -230,12 +230,18 @@ export function resolvePlugins(config: Config): Array<NormalizedPlugin> {
 export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string | undefined }): DiagnosticError {
   const by = requiredBy ? ` by "${requiredBy}"` : ''
   const help = requiredBy ? ` (required by "${requiredBy}")` : ''
+  // In Kubb 5 a plugin could read a shared name such as `types`. A plugin name has the `plugin-` prefix by convention.
+  const isSharedName = requiredBy && !pluginName.includes('plugin-')
 
   return new Diagnostics.Error({
     code: Diagnostics.code.pluginNotFound,
     severity: 'error',
-    message: `Plugin "${pluginName}" is required${by} but not found. Make sure it is included in your Kubb config.`,
-    help: `Add "${pluginName}" to the \`plugins\` array in kubb.config.ts${help}, or remove the dependency on it.`,
+    message: isSharedName
+      ? `"${requiredBy}" needs "${pluginName}", which is not a plugin in your Kubb config.`
+      : `Plugin "${pluginName}" is required${by} but not found. Make sure it is included in your Kubb config.`,
+    help: isSharedName
+      ? `Update "${requiredBy}" to a version that supports Kubb 6, where plugins no longer share a resolver under a name such as "types". If "${pluginName}" is a plugin, add it to the \`plugins\` array in kubb.config.ts.`
+      : `Add "${pluginName}" to the \`plugins\` array in kubb.config.ts${help}, or remove the dependency on it.`,
     location: { kind: 'config' },
     ...(requiredBy ? { plugin: requiredBy } : {}),
   })

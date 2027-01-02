@@ -38,7 +38,7 @@ export const resolver = createResolver<PluginType<'plugin-example', object, obje
 Other plugins read it with `ctx.getResolver(name)`, in a template, the printer factory, or [`finalize`](/docs/6.x/reference/kit/plugins#finalize):
 
 - A plugin without a resolver has a default one.
-- A name that is neither a plugin in the config nor [provided](/docs/6.x/reference/kit/plugins#provide) throws `KUBB_PLUGIN_NOT_FOUND`.
+- A name that is not a plugin in the config throws `KUBB_PLUGIN_NOT_FOUND`.
 
 ### Built-in members {#auto-injected-resolver-defaults}
 

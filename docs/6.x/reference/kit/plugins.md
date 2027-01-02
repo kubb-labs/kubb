@@ -96,10 +96,6 @@ Builds the [printer](#printer) that templates get as `ctx.printer`.
 The [templates](/docs/6.x/reference/kit/templates) that write the plugin's files, in this order.
 :::
 
-:::field{name="provides" type="{ [name]: { resolver: (own) => Resolver, priority? } }"}
-Resolvers other plugins read by a [shared name](#provide).
-:::
-
 :::field{name="files" type="Array<UserFileNode>"}
 Files Kubb adds outside generation. A file with an absolute `copy` path is copied from there.
 :::
@@ -228,25 +224,15 @@ Type the constant with `satisfies`: `export const pluginZodName = 'plugin-zod' s
 
 ## Less common cases {#less-common-cases}
 
-### Provide {#provide}
+### Registry types {#registry-types}
 
-The `provides` part offers a resolver under a shared name: `{ options, provides: { types: { resolver: (own) => own } } }`. A template reads it with [`ctx.from(name)`](/docs/6.x/reference/kit/templates#from), without naming its plugin.
-
-- The provider with the highest `priority`, `0` by default, wins. On a tie, the first stays.
-- `resolver` gets the plugin's own resolver, the one its templates read as `ctx.resolver`. Kubb calls it once, on first use.
-- A name a plugin in the config already uses fails with `KUBB_PLUGIN_FAILED`.
-- `ctx.getResolver(name)` returns the provider's resolver unchanged, for plain names without imports.
-
-To type `ctx.getResolver` and `ctx.from(name)`, add the plugin to `Kubb.PluginRegistry` and each provided name to `Kubb.ProvideRegistry`:
+To type `ctx.getResolver(name)` and `ctx.from(name)`, add the plugin to `Kubb.PluginRegistry`:
 
 ```typescript
 declare global {
   namespace Kubb {
     interface PluginRegistry {
       'plugin-types': PluginTypes
-    }
-    interface ProvideRegistry {
-      types: ResolverTypes
     }
   }
 }

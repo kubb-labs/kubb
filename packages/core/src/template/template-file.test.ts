@@ -107,13 +107,15 @@ describe('file', () => {
     expect(resolveFile(createContext({ resolver }), pointSchemaOperation).baseName).toBe('pointSchemaOperation.ts')
   })
 
-  it('checks schema files per resolver, so a provided resolver does not reuse another one', () => {
+  it('checks schema files per resolver, so a resolver does not reuse the files of another one', () => {
     const ctx = createContext()
-    const provided = new Resolver({ pluginName: 'plugin-ts', file: { name: (node) => (node.kind === 'Schema' ? `${node.name}Schema` : undefined) } })
+    const other = new Resolver({ pluginName: 'plugin-ts', file: { name: (node) => (node.kind === 'Schema' ? `${node.name}Schema` : undefined) } })
     const node = ast.factory.createOperation({ operationId: 'pointSchema', method: 'GET', path: '/point-schema', tags: ['geo'] })
 
     expect(resolveLocation({ ctx, node, options: { plugin: 'plugin-ts' } }).file.baseName).toBe('pointSchema.ts')
-    expect(resolveLocation({ ctx, node, options: { plugin: 'plugin-ts' }, resolver: provided }).file.baseName).toBe('pointSchemaOperation.ts')
+    expect(resolveLocation({ ctx: { ...ctx, getResolver: () => other as never }, node, options: { plugin: 'plugin-ts' } }).file.baseName).toBe(
+      'pointSchemaOperation.ts',
+    )
   })
 
   it('uses the plugin output banner and footer', () => {

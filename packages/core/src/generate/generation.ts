@@ -4,8 +4,8 @@ import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNod
 import { Diagnostics, reportAs } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic } from '../diagnostics/diagnostics.ts'
 import type { KubbPluginSetupContext, NormalizedPlugin, TemplateContext } from '../extension/plugin.ts'
-import { type GenerationState, registerProvided, setResolver } from '../template/generation-state.ts'
-import { present, type ProvidedPart, toParts } from '../extension/plugin-setup.ts'
+import { type GenerationState, setResolver } from '../template/generation-state.ts'
+import { present, toParts } from '../extension/plugin-setup.ts'
 import { endWalk, startWalk, toTemplateContext, visitNode } from '../template/template-walk.ts'
 import { FileManager } from '../output/file-manager.ts'
 import { createBarrels } from '../output/barrel.ts'
@@ -68,7 +68,6 @@ export class Generation implements GenerationState {
    * The shared folder and its schemas. `undefined` before `resolve`, and without a shared folder.
    */
   shared: GenerationState['shared']
-  readonly provided: GenerationState['provided'] = new Map()
   readonly generatedPaths: GenerationState['generatedPaths'] = new Set()
   readonly schemaPaths: GenerationState['schemaPaths'] = new Map()
   schemasByName: GenerationState['schemasByName']
@@ -230,16 +229,12 @@ export class Generation implements GenerationState {
       try {
         const { name } = plugin
         const parts = toParts({ plugin: name, returned: await reportAs(name, () => plugin.setup?.(ctx.options, ctx)) })
-        const resolver = setResolver({ generation: this, plugin, resolver: parts.resolver || undefined })
+        setResolver({ generation: this, plugin, resolver: parts.resolver || undefined })
         // oxlint-disable-next-line typescript/unbound-method -- The walk calls `render` with its arguments alone, never with `this`.
         plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
         plugin.macros = present(parts.macros)
         plugin.printer = parts.printer || undefined
         plugin.finalize = parts.finalize || undefined
-        for (const [provideName, provided] of Object.entries<ProvidedPart | false | null | undefined>(parts.provides || {})) {
-          if (!provided) continue
-          registerProvided({ generation: this, plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
-        }
         // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
         plugin.options = normalizePluginOptions({ ...plugin.options, ...parts.options }, name)
         this.fileManager.add(...present(parts.files).map((file) => ast.factory.createFile(file)))
