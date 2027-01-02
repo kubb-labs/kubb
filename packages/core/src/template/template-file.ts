@@ -144,14 +144,12 @@ function toLocation({
   node,
   plugin,
   pluginOptions,
-  resolver,
 }: {
   generation: GenerationState
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName | undefined
   pluginOptions?: LocationOptions | undefined
-  resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location } {
   if (!plugin) {
     const own: LocationOptions = ctx.options
@@ -160,7 +158,7 @@ function toLocation({
 
   // The target plugin's generators see its options after its override rules, so its files follow them too.
   const { output, group } = pluginOptions ?? resolvePluginOptions({ generation, ctx, node, plugin }) ?? baseOptions(ctx, plugin)
-  return { resolver: resolver ?? ctx.getResolver(plugin), location: { root: ctx.root, output, group } }
+  return { resolver: ctx.getResolver(plugin), location: { root: ctx.root, output, group } }
 }
 
 /**
@@ -190,7 +188,6 @@ function operationFile({
   if (!suffix) return first
 
   const { output, group } = location
-  // Keyed by the resolver itself: a provided resolver shares its plugin name with the plugin's own, but can name files differently.
   let byResolver = generation.schemaPaths.get(extname)
   if (!byResolver) {
     byResolver = new WeakMap()
@@ -244,7 +241,6 @@ export function resolveLocation({
   node,
   options = {},
   pluginOptions,
-  resolver: targetResolver,
 }: {
   generation: GenerationState
   ctx: FileContext
@@ -254,13 +250,9 @@ export function resolveLocation({
    * The target plugin's options for `node`, when the caller already has them.
    */
   pluginOptions?: LocationOptions | undefined
-  /**
-   * The resolver that names the file, such as a provided one, instead of the target plugin's own.
-   */
-  resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location; file: FileNode } {
   const { extname = '.ts' } = options
-  const { resolver, location } = toLocation({ generation, ctx, node, plugin: options.plugin, pluginOptions, resolver: targetResolver })
+  const { resolver, location } = toLocation({ generation, ctx, node, plugin: options.plugin, pluginOptions })
   const suffix = writesSchemaFiles({ generation, pluginName: options.plugin ?? ctx.plugin.name })
   const name = options.name ?? resolver.fileName(node, options.exportName) ?? (node.kind === 'Operation' ? node.operationId : node.name)
   if (!name) {

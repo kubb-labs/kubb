@@ -1,8 +1,8 @@
 import { isRecord } from '@internals/utils'
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type GenerationState, providedResolver } from './generation-state.ts'
+import type { GenerationState } from './generation-state.ts'
 import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './template-file.ts'
-import type { PluginName, ProvideName, ResolvePluginOptions, ResolverFor } from '../extension/plugin.ts'
+import type { PluginName, ResolvePluginOptions, ResolverFor } from '../extension/plugin.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 
 /**
@@ -65,13 +65,9 @@ export type From<T extends Resolver = Resolver, TOptions = object> = {
 export type SourceResolver<TSource, TCurrent extends Resolver = Resolver> = [TSource] extends [never] ? TCurrent : ResolverFor<TSource>
 
 /**
- * The options type `ctx.from(source)` reads. A provided name does not say which plugin provides it, so its options are untyped.
+ * The options type `ctx.from(source)` reads. Without `source`, it is `TCurrent`.
  */
-export type SourceOptions<TSource, TCurrent = object> = [TSource] extends [never]
-  ? TCurrent
-  : TSource extends ProvideName
-    ? object
-    : ResolvePluginOptions<TSource>['resolvedOptions']
+export type SourceOptions<TSource, TCurrent = object> = [TSource] extends [never] ? TCurrent : ResolvePluginOptions<TSource>['resolvedOptions']
 
 const skipped = new Set(['pluginName', 'default', 'fileName'])
 
@@ -110,7 +106,7 @@ function toNode({
 /**
  * The function behind `ctx.from`.
  */
-export function resolveFrom<TSource extends PluginName | ProvideName = never>({
+export function resolveFrom<TSource extends PluginName = never>({
   generation,
   ctx,
   source,
@@ -119,11 +115,9 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
   ctx: FileContext
   source?: TSource | undefined
 }): From<SourceResolver<TSource>, SourceOptions<TSource>> {
-  const provided = source === undefined ? undefined : providedResolver({ generation, name: source })
-  // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.
-  if (source !== undefined && !provided) ctx.requirePlugin(source)
-  const resolver = (provided ?? ctx.getResolver(source ?? ctx.plugin.name)) as Resolver & Record<string, unknown>
-  const pluginName = provided ? resolver.pluginName : (source ?? ctx.plugin.name)
+  const pluginName = source ?? ctx.plugin.name
+  // A source that is not a plugin in the config fails here with `KUBB_PLUGIN_NOT_FOUND`.
+  const resolver = ctx.getResolver(pluginName) as Resolver & Record<string, unknown>
   const { generatedPaths } = generation
   const readOptions = (node: SchemaNode | OperationNode): LocationOptions | undefined => {
     const nodeOptions = resolvePluginOptions({ generation, ctx, node, plugin: pluginName })
@@ -136,7 +130,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
   const toRefName = (name: string, node: SchemaNode | OperationNode | undefined): RefName => {
     const nodeOptions = node && readOptions(node)
     if (!node || !nodeOptions) return { name, import: undefined, toString: () => name }
-    const { path } = resolveLocation({ generation, ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
+    const { path } = resolveLocation({ generation, ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions }).file
     generatedPaths.add(path)
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }
   }
@@ -159,9 +153,9 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
     ref: (node, name) => toRefName(name, node),
     options: (node) => {
       const walked = typeof node === 'string' ? walkedSchema({ generation, ctx, plugin: pluginName, schema: node }) : undefined
-      if (walked !== undefined) return (walked === 'left-out' ? undefined : walked.options) as SourceOptions<TSource> | undefined
+      if (walked !== undefined) return walked === 'left-out' ? undefined : walked.options
       const target = typeof node === 'string' ? toNode({ generation, ctx, plugin: pluginName, arg: node }) : node
-      return (target && resolvePluginOptions({ generation, ctx, node: target, plugin: pluginName })) as SourceOptions<TSource> | undefined
+      return target && resolvePluginOptions({ generation, ctx, node: target, plugin: pluginName })
     },
   }
 }

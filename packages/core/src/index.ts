@@ -74,7 +74,6 @@ export type {
   PluginName,
   PrinterContext,
   PrinterFactory,
-  ProvideName,
   ResolvedPluginOptions,
   ResolvePluginOptions,
   ResolverFor,

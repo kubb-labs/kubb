@@ -128,7 +128,6 @@ The operation would land on a component schema's file, ignoring case. So operati
 `source` is one of:
 
 - A plugin name, such as `'plugin-ts'`.
-- A name a plugin offers in [`provides`](/docs/6.x/reference/kit/plugins#provide), such as `'types'`.
 - Nothing, for the current plugin.
 
 Any other `source` fails with `KUBB_PLUGIN_NOT_FOUND`.

@@ -255,7 +255,8 @@ A plugin threw, with the error as the cause. Authors can raise a stable code wit
 A plugin that the run, `kubb init`, or Kubb Studio asks for is missing:
 
 - A required plugin is not in the config.
-- [`getResolver`](/docs/6.x/reference/kit/resolvers) gets an unknown name.
+- [`getResolver`](/docs/6.x/reference/kit/resolvers) or [`from`](/docs/6.x/reference/kit/templates#from) gets an unknown name.
+- A plugin reads a shared name of Kubb 5, such as `types`. Update the plugin.
 - `kubb init --plugins` gets an id the registry does not list.
 - Kubb Studio sends a plugin that is not installed.
 

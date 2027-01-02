@@ -1,8 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { type GenerationState, readResolver as readResolverIn, registerProvided } from './generation-state.ts'
+import type { GenerationState } from './generation-state.ts'
 import { Generation } from '../generate/generation.ts'
-import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { FileContext } from './template-file.ts'
 import { type From, type FromResolver, resolveFrom } from './template-from.ts'
 import type { Config } from '../config/config.ts'
@@ -66,17 +65,6 @@ function createContext(): TestContext {
 
 function fromIn(ctx: TestContext, plugin?: string): Omit<From, 'resolver'> & { resolver: FromResolver<TestResolver> } {
   return resolveFrom({ generation: ctx.generation, ctx, source: plugin as never }) as never
-}
-
-function provideIn(
-  ctx: TestContext,
-  { plugin, resolver, priority, name = 'types' }: { plugin: string; resolver: () => Resolver; priority?: number | undefined; name?: string },
-) {
-  registerProvided({ generation: ctx.generation, plugin, name, resolver, priority })
-}
-
-function readResolver({ name, ctx }: { name: string; ctx: TestContext }): Resolver {
-  return readResolverIn({ build: ctx.generation, name, requirePlugin: ctx.requirePlugin })
 }
 
 describe('from', () => {
@@ -154,41 +142,5 @@ describe('from', () => {
 
     expect(own.ref(pointOperation, 'pointOptions').import?.path).toBe('/root/src/gen/hooks/point.ts')
     expect(own.ref(pointOperation, 'pointSuspenseOptions').import?.path).toBe('/root/src/gen/hooks/pointSuspense.ts')
-  })
-
-  it('reads a provided name from the provider with the highest priority', () => {
-    const ctx = createContext()
-    const zodTypes = new Resolver({ pluginName: 'plugin-zod' })
-    provideIn(ctx, { plugin: 'plugin-zod', resolver: () => zodTypes, priority: -1 })
-    provideIn(ctx, { plugin: 'plugin-ts', resolver: () => tsResolver })
-
-    expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/types/point.ts' })
-
-    provideIn(ctx, { plugin: 'plugin-zod', resolver: () => zodTypes, priority: 1 })
-    expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/point.ts' })
-    expect(readResolver({ name: 'types', ctx })).toBe(zodTypes)
-  })
-
-  it('builds a provided resolver once and names its files with it', () => {
-    const ctx = createContext()
-    let calls = 0
-    const zodTypes = new Resolver({ pluginName: 'plugin-zod', file: { name: () => 'types' } })
-    provideIn(ctx, {
-      plugin: 'plugin-zod',
-      resolver: () => {
-        calls++
-        return zodTypes
-      },
-    })
-
-    expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/types.ts' })
-    expect(readResolver({ name: 'types', ctx })).toBe(readResolver({ name: 'types', ctx }))
-    expect(calls).toBe(1)
-  })
-
-  it('rejects a provided name that a plugin in the config uses', () => {
-    const provideTs = () => provideIn(createContext(), { plugin: 'plugin-zod', resolver: () => tsResolver, name: 'plugin-ts' })
-
-    expect(provideTs).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.pluginFailed }) }))
   })
 })
