@@ -16,6 +16,13 @@ describe('PluginType', () => {
     expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter | undefined>()
     expectTypeOf<TemplateContext<Plugin>['adapter']>().toEqualTypeOf<Adapter>()
   })
+
+  it('types ctx.options and ctx.plugin.options by the resolved options, not by what the user may pass', () => {
+    type Plugin = PluginType<'plugin-a', { mode?: 'file' }, { mode: 'file' | 'directory' }>
+
+    expectTypeOf<TemplateContext<Plugin>['options']['mode']>().toEqualTypeOf<'file' | 'directory'>()
+    expectTypeOf<TemplateContext<Plugin>['plugin']['options']['mode']>().toEqualTypeOf<'file' | 'directory'>()
+  })
 })
 
 type TypesResolver = Resolver & {
