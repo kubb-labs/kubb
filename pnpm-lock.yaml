@@ -228,6 +228,9 @@ overrides:
 
 packageExtensionsChecksum: sha256-S4VGLPh1GS4YEufcQzDFLNuiYSwEp0UCyXQVP5DyyVY=
 
+patchedDependencies:
+  fast-wrap-ansi@0.2.4: 853530d5d33f0416c285ec5fcc150c8089bc05d06f12da4120511a8a0ba76352
+
 importers:
 
   .:
@@ -4136,14 +4139,14 @@ snapshots:
   '@clack/core@1.6.1':
     dependencies:
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.4
+      fast-wrap-ansi: 0.2.4(patch_hash=853530d5d33f0416c285ec5fcc150c8089bc05d06f12da4120511a8a0ba76352)
       sisteransi: 2.0.1
 
   '@clack/prompts@1.9.1':
     dependencies:
       '@clack/core': 1.6.1
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.4
+      fast-wrap-ansi: 0.2.4(patch_hash=853530d5d33f0416c285ec5fcc150c8089bc05d06f12da4120511a8a0ba76352)
       sisteransi: 2.0.1
 
   '@emnapi/core@2.0.0-beta.3':
@@ -5670,7 +5673,7 @@ snapshots:
 
   fast-uri@3.1.9: {}
 
-  fast-wrap-ansi@0.2.4:
+  fast-wrap-ansi@0.2.4(patch_hash=853530d5d33f0416c285ec5fcc150c8089bc05d06f12da4120511a8a0ba76352):
     dependencies:
       fast-string-width: 3.0.2
 

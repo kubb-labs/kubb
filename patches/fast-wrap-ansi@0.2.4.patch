@@ -1,0 +1,24 @@
+diff --git a/lib/main.js b/lib/main.js
+index 4845a1dae90d8a357f78a134df191d8dadfb2b86..5bf4a7426b0e09450a9adc8442ffb89f9916c46f 100644
+--- a/lib/main.js
++++ b/lib/main.js
+@@ -38,14 +38,16 @@ const wrapAnsiCode = (code) => `${ESC}${ANSI_CSI}${code}${ANSI_SGR_TERMINATOR}`;
+ const wrapAnsiHyperlink = (url) => `${ESC}${ANSI_ESCAPE_LINK}${url}${ANSI_ESCAPE_BELL}`;
+ // TODO (jg): one day just expect `Intl.Segmenter` to exist
+ const hasSegmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
+-const segmenter = hasSegmenter ? new Intl.Segmenter() : undefined;
++// Created on first use: the first one makes Node.js load its Unicode data, which takes about 10 ms.
++let segmenter;
++const getSegmenter = () => (segmenter ??= new Intl.Segmenter());
+ const NON_ASCII_REGEX = /\P{ASCII}/u;
+ const wrapWord = (rows, word, columns) => {
+     // Iterate grapheme clusters, so a combining mark is never pushed to the
+     // start of a new row (issue #124). ASCII-only words keep the code point
+     // iterator, so the common path stays unchanged.
+-    const characters = (segmenter && NON_ASCII_REGEX.test(word)
+-        ? Array.from(segmenter.segment(word), (segment) => segment.segment)
++    const characters = (hasSegmenter && NON_ASCII_REGEX.test(word)
++        ? Array.from(getSegmenter().segment(word), (segment) => segment.segment)
+         : word)[Symbol.iterator]();
+     let isInsideEscape = false;
+     let isInsideLinkEscape = false;
