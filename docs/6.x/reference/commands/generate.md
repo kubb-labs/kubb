@@ -180,4 +180,13 @@ env -u CLAUDECODE kubb generate
 
 :::
 
+:::accordion-item{label="How do I change how much memory a run uses?"}
+Kubb asks Node.js to clean up unused memory sooner while it generates. To use your own setting, pass a `semi-space` size in MB. A lower number uses less memory, and a higher one can make a run on a large spec faster:
+
+```shell [Terminal]
+NODE_OPTIONS=--max-semi-space-size=16 kubb generate
+```
+
+:::
+
 ::
