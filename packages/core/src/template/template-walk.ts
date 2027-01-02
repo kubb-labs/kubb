@@ -3,6 +3,7 @@ import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/a
 import { type GenerationState, readOwnResolver, readResolver } from './generation-state.ts'
 import { resolveFile } from './template-file.ts'
 import { resolveFrom } from './template-from.ts'
+import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from '../extension/plugin.ts'
 import { operationFilterTypes } from '../resolver/filter-options.ts'
 import type { Resolver } from '../resolver/resolver.ts'
@@ -255,7 +256,7 @@ async function render({
     if (!result) continue
 
     if (!isFileResult(result)) {
-      ctx.warn(`"${template.name}" returned a value that is not JSX or a file, so it wrote nothing.`, {
+      Diagnostics.warn(`"${template.name}" returned a value that is not JSX or a file, so it wrote nothing.`, {
         help: 'Return JSX, a `FileNode` or `Array<FileNode>`. For JSX, set `jsxImportSource` to `kubb/jsx`.',
       })
       continue

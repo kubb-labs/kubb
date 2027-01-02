@@ -1,7 +1,7 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { createMockedAdapter } from '../testing.ts'
-import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
+import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { Generation, createTemplateContext } from './generation.ts'
 import type { Config } from '../config/config.ts'
 import type { Plugin, Template, TemplateContext } from '../extension/plugin.ts'
@@ -213,26 +213,39 @@ describe('TemplateContext diagnostics', () => {
     return createTemplateContext(generation, generation.plugins.get('pluginA')!)
   }
 
-  function collect(fn: (ctx: TemplateContext) => void): Array<Diagnostic> {
-    const diagnostics: Array<Diagnostic> = []
-    Diagnostics.scope(
-      (diagnostic) => diagnostics.push(diagnostic),
-      () => fn(context()),
-    )
-    return diagnostics
-  }
-
   it('sends no event for a diagnostic it reports, since the build sends it once at the end', async () => {
-    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: (_files, ctx) => ctx.warn('boom') }) }])
+    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: () => Diagnostics.warn('boom') }) }])
 
     expect(diagnostics).toMatchObject([{ message: 'boom' }, { kind: 'performance' }])
     expect(events.filter(({ type }) => type === 'kubb:diagnostic' || type === 'kubb:message')).toStrictEqual([])
   })
 
-  it('applies the help and location options to ctx.warn', () => {
+  it.each(['setup', 'template', 'finalize'] as const)('applies the help and location options to Diagnostics.warn in %s, also after an await', async (step) => {
     const location = { kind: 'schema', pointer: '#/components/schemas/Status' } as const
+    async function warn(at: typeof step): Promise<null> {
+      if (at !== step) return null
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      Diagnostics.warn('Enum has no values', { help: 'Add values.', location })
+      return null
+    }
 
-    expect(collect((ctx) => ctx.warn('Enum has no values', { help: 'Add values.', location }))).toMatchObject([
+    const { diagnostics } = await runPlugins([
+      {
+        meta: { name: 'pluginA' },
+        setup: async (): Promise<PluginParts> => {
+          await warn('setup')
+          return {
+            templates: [{ kind: 'Operations', render: () => warn('template') }],
+            finalize: async () => {
+              await warn('finalize')
+            },
+          }
+        },
+      },
+      { meta: { name: 'pluginB' } },
+    ])
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
       { code: Diagnostics.code.pluginWarning, severity: 'warning', message: 'Enum has no values', help: 'Add values.', location, plugin: 'pluginA' },
     ])
   })

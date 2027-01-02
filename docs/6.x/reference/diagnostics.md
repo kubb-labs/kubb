@@ -388,7 +388,7 @@ A plugin wrote a file outside `output.path` and `shared.path`, which `output.cle
 
 A plugin warns about something it can work around:
 
-- It called `ctx.warn`. Authors can set a `code`, `help`, and `location` in the second argument.
+- It called [`Diagnostics.warn`](/docs/6.x/reference/kit/engine#diagnostics). Authors can set a `code`, `help`, and `location` in the second argument.
 - Another plugin read its resolver with [`getResolver`](/docs/6.x/reference/kit/resolvers) before its `setup`, so that reader keeps the default resolver.
 - It sets `output.barrel.namespace` but writes to the output root, so it gets no namespaces.
 

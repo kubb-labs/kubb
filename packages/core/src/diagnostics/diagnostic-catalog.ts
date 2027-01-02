@@ -124,7 +124,7 @@ const diagnosticCatalog = {
   pluginWarning: {
     code: 'KUBB_PLUGIN_WARNING',
     title: 'Plugin warning',
-    cause: 'A plugin reported a non-fatal warning through `ctx.warn`.',
+    cause: 'A plugin reported a non-fatal warning through `Diagnostics.warn`.',
     fix: 'Review the message. It does not fail the build; adjust the plugin options or input if the warning is unwanted.',
   },
   pluginInfo: {

@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { File, Raw } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { createResolver } from '@kubb/core'
+import { createResolver, Diagnostics } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension/define-extension.ts'
 import { defineTemplate } from './extension/define-template.ts'
@@ -113,8 +113,8 @@ describe('renderTemplate', () => {
   it('returns the warnings of the template', async () => {
     const template = defineTemplate({
       kind: 'Schema',
-      render(node, ctx) {
-        ctx.warn(`${node.name} has no example`)
+      render(node) {
+        Diagnostics.warn(`${node.name} has no example`)
         return null
       },
     })
