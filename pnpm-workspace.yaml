@@ -51,6 +51,3 @@ audit:
   ignore:
     # zod 3 under @farmfe/core 2.0.1 (dev only): farm's config schema calls zod 3 APIs that the patched zod 4.6.6 removed.
     - GHSA-mrhx-c7xc-m3w5
-# Loads Node.js' Unicode data only to wrap non-ASCII text, which saves about 10 ms per command. Check if a new version still needs it.
-patchedDependencies:
-  fast-wrap-ansi@0.2.4: patches/fast-wrap-ansi@0.2.4.patch
