@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -58,7 +58,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
-  return { ...actual, writeFile: vi.fn(actual.writeFile) }
+  return { ...actual, writeFileSync: vi.fn(actual.writeFileSync) }
 })
 
 // The kept generations live in memory, so a test never writes to `node_modules/.cache`.
@@ -1088,17 +1088,14 @@ describe('saveConfig', () => {
 
   // `partial` empties the file first, as a write that fails partway does.
   function failWriteTo(fileName: string, error: Error, { partial = false } = {}) {
-    const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
-    vi.mocked(writeFileCallback).mockImplementation((file: unknown, ...rest: Array<unknown>) => {
-      if (!String(file).endsWith(fileName)) {
-        actualWrite(file, ...rest)
-        return
-      }
-      if (partial) writeFileSync(String(file), '')
-      ;(rest.at(-1) as (error: Error) => void)(error)
+    const actualWrite = vi.mocked(writeFileSync).getMockImplementation()!
+    vi.mocked(writeFileSync).mockImplementation((file, ...rest) => {
+      if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
+      if (partial) actualWrite(file, '')
+      throw error
     })
     cleanups.push(async () => {
-      vi.mocked(writeFileCallback).mockImplementation(actualWrite)
+      vi.mocked(writeFileSync).mockImplementation(actualWrite)
     })
   }
 
