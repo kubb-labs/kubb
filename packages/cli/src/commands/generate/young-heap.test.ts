@@ -29,8 +29,15 @@ describe('withSmallYoungHeap', () => {
     expect(setFlags).toHaveBeenLastCalledWith('--semi-space-growth-factor=2')
   })
 
-  it('leaves the heap alone when the user sets its size', async () => {
-    vi.stubEnv('NODE_OPTIONS', '--max-semi-space-size=16')
+  it.each(['--max-semi-space-size=16', '--max_semi_space_size=16'])('leaves the heap alone when NODE_OPTIONS holds %s', async (option) => {
+    vi.stubEnv('NODE_OPTIONS', option)
+
+    await expect(withSmallYoungHeap(async () => 'done')).resolves.toBe('done')
+    expect(setFlags).not.toHaveBeenCalled()
+  })
+
+  it.each(['--semi-space-growth-factor=3', '--semi_space_growth_factor=3'])('leaves the heap alone when node starts with %s', async (option) => {
+    vi.spyOn(process, 'execArgv', 'get').mockReturnValueOnce([option])
 
     await expect(withSmallYoungHeap(async () => 'done')).resolves.toBe('done')
     expect(setFlags).not.toHaveBeenCalled()

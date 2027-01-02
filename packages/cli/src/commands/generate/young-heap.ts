@@ -13,7 +13,8 @@ const growthFactor = (factor: number) => v8.setFlagsFromString(`--semi-space-gro
  */
 export async function withSmallYoungHeap<T>(task: () => Promise<T>): Promise<T> {
   const isNode = !process.versions.bun && !process.versions.deno
-  const isSetByUser = [process.env.NODE_OPTIONS, ...process.execArgv].some((option) => option?.includes('semi-space'))
+  // Node.js reads `--max_semi_space_size` like `--max-semi-space-size`.
+  const isSetByUser = [process.env.NODE_OPTIONS, ...process.execArgv].some((option) => option && /semi[-_]space/.test(option))
   if (!isNode || isSetByUser) return task()
 
   growthFactor(1)
