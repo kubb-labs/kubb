@@ -19,20 +19,29 @@ Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v
 
 Every project needs [Node.js 24 or later](#update-node). Look for what else you use. The last three rows are only for code that calls or extends Kubb.
 
-| You use                                         | In v6                                           | Read                                            |
-| ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
-| The path of a `.cjs` file in a Kubb package     | Fails                                           | [ESM only](#esm-only)                           |
-| `parsers` or `@kubb/parser-ts`                  | `parsers` fails                                 | [Parsers](#parsers)                             |
-| `storage`                                       | Fails                                           | [Storage](#storage)                             |
-| `kubb-lock.json`, `--check`, `--force`          | The flags fail                                  | [Lockfile](#lockfile)                           |
-| `security` or `KUBB_REGISTRY`                   | `security` fails, **no error** for the variable | [Security](#security)                           |
-| The Docker runner                               | **No error**, old variables ignored             | [Docker runner](#docker-runner)                 |
-| `unplugin-kubb/vite` or another bundler import  | Fails                                           | [Build tool plugins](#build-tool-plugins)       |
-| `createKubb` in a script or test                | `build()` and `safeBuild()` fail                | [Run a build from code](#run-a-build-from-code) |
-| `kubb.hooks.hook()` or `@kubb/studio`           | **Type error**, `kubb.hooks` is removed         | [Hooks](#hooks)                                 |
-| Your own plugin, adapter, or code in the config | Removed APIs fail                               | [Plugin authors](#plugin-authors)               |
+| You use                                           | In v6                                           | Read                                            |
+| ------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| The path of a `.cjs` file in a Kubb package       | Fails                                           | [ESM only](#esm-only)                           |
+| `parsers` or `@kubb/parser-ts`                    | `parsers` fails                                 | [Parsers](#parsers)                             |
+| `storage`                                         | Fails                                           | [Storage](#storage)                             |
+| `kubb-lock.json`, `--check`, `--force`            | The flags fail                                  | [Lockfile](#lockfile)                           |
+| `security` or `KUBB_REGISTRY`                     | `security` fails, **no error** for the variable | [Security](#security)                           |
+| The Docker runner                                 | **No error**, old variables ignored             | [Docker runner](#docker-runner)                 |
+| `unplugin-kubb/vite` or another bundler import    | Fails                                           | [Build tool plugins](#build-tool-plugins)       |
+| Kubb in a Vite, Nuxt, or Astro dev server         | Generates when the server starts                | [Build tool plugins](#build-tool-plugins)       |
+| `kubb studio` with a system keychain              | The pairing can stop working                    | [Kubb Studio pairing](#studio-pairing)          |
+| Scripts that run `kubb add` or `kubb studio pair` | Other exit codes, and some flags fail           | [Scripts that run the CLI](#cli-scripts)        |
+| `createKubb` in a script or test                  | `build()` and `safeBuild()` fail                | [Run a build from code](#run-a-build-from-code) |
+| `kubb.hooks.hook()` or `@kubb/studio`             | **Type error**, `kubb.hooks` is removed         | [Hooks](#hooks)                                 |
+| Your own plugin, adapter, or code in the config   | Removed APIs fail                               | [Plugin authors](#plugin-authors)               |
 
-None of these? Your config needs no change, and the generated code stays the same. Only the banner of `output.defaultBanner: 'full'` says `Version:` instead of `OpenAPI spec version:`.
+None of these? Your config needs no change, and the generated code stays the same, except for:
+
+- **The `'full'` banner.** With `output.defaultBanner: 'full'`, it says `Version:` instead of `OpenAPI spec version:`.
+- **A request or response body with `schema: false`.** Its type is `never`. v5 left out the request body and typed the response as `unknown`.
+- **`default: null` next to a `$ref` or `allOf`.** Kubb keeps it. v5 used the default of the referenced schema when the property was not nullable.
+- **A binary property named `schema` in a property named `content`.** It is now a `Blob`. v5 typed it as `unknown`.
+- **`include: []` next to `exclude` or `override`.** Kubb generates every operation. v5 generated none.
 
 Otherwise, type-check your config and code, then run `kubb generate`. Kubb stops before it reads the spec when the config still has:
 
@@ -110,6 +119,27 @@ A monorepo can upgrade one package at a time, but some package managers then giv
 Run `kubb generate`, then `git status`. It lists each file v6 writes differently than v5 did.
 
 ::
+
+## Kubb Studio pairing {#studio-pairing}
+
+`kubb` no longer installs `@napi-rs/keyring`, the library that reads the system keychain. v5 kept the key of a paired project there. Without that key, Kubb Studio refuses the pairing. Do one of these:
+
+- **Keep the pairing.** Install the library next to `kubb`, such as with `npm install --save-dev @napi-rs/keyring`.
+- **Pair again.** Run `kubb studio pair`. The key and the token then go in a [file in `KUBB_HOME`](/docs/6.x/reference/commands/studio#less-common-cases).
+
+A project that keeps its key in that file already, such as in Docker or over SSH, needs no change.
+
+## Scripts that run the CLI {#cli-scripts}
+
+The flags of `kubb generate` that are gone are in [Lockfile and `--check`](#lockfile). These changed too:
+
+| Command                                | In v6                                                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `kubb add`, `kubb update`, `kubb init` | Exit with `3` in place of `1` when an extension is installed, but one of its runtime libraries is not        |
+| `kubb add`, `kubb init`                | Add a plugin without checking that another one provides `types`. If it needs them, `kubb generate` fails.    |
+| `kubb add`, `kubb remove` without ids  | Exit with `2` when an AI coding agent runs them, also in a terminal. Pass the ids.                           |
+| Any command with a spinner             | Exits with `130` on Ctrl+C. v5 exited with `0`.                                                              |
+| `kubb studio pair`                     | Refuses `--allow-*`, `--config`, and `--attach`, which did nothing. Pass `--allow-*` to `kubb studio start`. |
 
 ## Barrel files {#barrel-files}
 
@@ -238,7 +268,7 @@ To keep that, limit the process. If you do not trust every spec that a runner ge
 
 ::collapsible{name="security changes for adapters and scripts"}
 
-`createKubb`, `parse`, and `validate` get no `harness`. In an adapter:
+`createKubb`, `parse`, `validate`, and `checkoutGitInput` get no `harness`. In an adapter:
 
 - Read a file with `node:fs` and a URL with `fetch`.
 - When a source of `type: 'path'` has a `root`, [refuse a local file outside it](/docs/6.x/reference/kit/adapters#adapter-members).
@@ -269,7 +299,12 @@ The bundler imports of `unplugin-kubb` are removed. Use the same import from `ku
 + import kubb from 'kubb/vite'
 ```
 
-The oldest supported Rollup is now 3.1, and the oldest esbuild is 0.13.
+`kubb` also has the other eight: `astro`, `esbuild`, `farm`, `nuxt`, `rolldown`, `rollup`, `rspack`, and `webpack`.
+
+- **Dev server.** The Vite plugin, the Nuxt module, and the Astro integration now generate when the dev server starts. v5 did that only in a build. Remove a `kubb generate` you ran before the dev server. When the generation fails, the server does not start.
+- **Nuxt.** The module looks for `kubb.config.ts` from the root of the Nuxt app, not from the folder you run `nuxt` in. Move the config there, or set the [`cwd`](/docs/6.x/integrations/build-tools#options) option.
+- **Oldest versions.** Rollup 3.1 and esbuild 0.13.
+- **`generateModule` from `unplugin-kubb`** no longer takes `hooks`.
 
 ## Run a build from code {#run-a-build-from-code}
 
@@ -306,15 +341,19 @@ The oldest supported Rollup is now 3.1, and the oldest esbuild is 0.13.
 - In v5, a failed `generate()` returned `success: false`. It now throws an `AggregateError` of `Diagnostics.Error` entries.
 - Unlike `build()`, `generate()` also formats, lints, and runs `output.postGenerate`, unless `output.write` is `false`.
 - `unplugin-kubb` no longer exports `applyDefaults`. Use `defineConfig` from `kubb/config`.
+- `defineConfig` adds only the `adapter`. The config it returns no longer has `output.barrel`, `output.format`, and `output.lint` set to `false`, or a `plugins` list you did not write. Read `kubb.config` for the values Kubb uses.
+- `input` and `document` in the result are `undefined` when there is no value. v5 used `null`.
 - `safeBuild()` threw when Kubb refused a plugin, such as one that needs a newer Kubb. `generate({ throwOnError: false })` returns that in `diagnostics`.
 
 ::collapsible{name="other exports removed from @kubb/core"}
 
 These have no replacement:
 
+- `print`, also from `kubb/kit`. Join the strings yourself, such as `[first, second].join('\n')`. It no longer prints TypeScript compiler nodes either.
 - `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`.
 - `cacheStorage`, `resolveCacheDir`, `Lockfile`, `LockfileOptions`, and `LOCKFILE_NAME`.
 - `Diagnostics.update()`, `Diagnostics.isUpdate()`, `UpdateDiagnostic`, and the code `KUBB_UPDATE_AVAILABLE`.
+- The codes `KUBB_INVALID_TREE`, `KUBB_MOVED_TO_KIT`, and `KUBB_NO_CONTEXT`, which Kubb no longer reports.
 - The payload types of the [removed hooks](#hooks), such as `KubbPluginEndContext`. An event has the type `KubbEvent`.
 
 ::
@@ -333,6 +372,15 @@ A build now sends [events](/docs/6.x/reference/kit/hooks#events), plain JSON obj
 + })().catch(console.error)
   await kubb.generate()
 + await reporting
+```
+
+The `data` of an event holds no objects, such as the `Config`. In the same loop, read the object that a v5 payload had from [`event.source`](/docs/6.x/reference/kit/hooks#event-source):
+
+```diff [generate.ts]
+- kubb.hooks.hook('kubb:generation:start', ({ config }) => console.log(config.root))
++ for await (const event of kubb.events) {
++   if (event.type === 'kubb:run:start') console.log(event.source?.root)
++ }
 ```
 
 Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. Add them with `kubb.on()`, which replaces `kubb.hooks.hook()`. Code that holds only a run calls `run.on()`. The others are now events.
@@ -379,6 +427,7 @@ Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that a
 - `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext` are removed. Use `RunListenerPayloads` from `@kubb/core`, such as `RunListenerPayloads['kubb:plugins:done']`.
 - `connectRunner()` and `serveRunner()` take `onRun`, called with each run before it starts.
 - `Diagnostics.emit(run, diagnostic)`, `runCommand`, and `runOutputPasses` take a [`run`](/docs/6.x/reference/kit/hooks#create-run) in place of `hooks`.
+- A successful `runCommand` returns `{ success: true }`, without `error: null`.
 - The `processOutput` option of `generate()` is removed. Kubb always runs its own output passes.
 
 :::
@@ -395,7 +444,8 @@ Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that a
 | `studio:connected`            | The same name, with `versions.studio` for `studioVersion`                                            |
 | The `debug` option            | Nothing. An event has no error stack.                                                                |
 
-`studio:connected` no longer has `organization`, `managed`, and `challenge`.
+- `studio:connected` no longer has `organization`, `managed`, and `challenge`.
+- `renewRunnerToken` and the type `RenewedRunnerToken` are removed. Use `startTokenRefresher`, which renews the token before it expires.
 
 :::
 
@@ -431,7 +481,7 @@ These fail with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#
 
 Kubb v6 ignores `provides` and `requires` in [`kubb-extension.json`](/docs/6.x/reference/kit/manifest). Put a plugin that must be in the config in `dependencies`.
 
-In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only semver ranges. A value such as `latest` makes the manifest invalid.
+In the same file, Kubb v6 also ignores `media`, which is gone from the `meta` of an extension too, and `compatibility` takes only semver ranges. A value such as `latest` makes the manifest invalid.
 
 ::accordion
 
@@ -463,17 +513,49 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 | `isAggregation` in a `banner` or `footer` function           | Nothing. It was always `false`.                                                                                                                              |
 | `<Jsx>`, `createJsx`, and the type `JsxNode`                 | The same string as plain text in `Function`, `Code`, or `Raw`, or `createText`                                                                               |
 | `text.dedent`                                                | Nothing. Kubb removes common leading whitespace when it prints a file                                                                                        |
-| `createRenamer`, `Renamer`, and `BoundedMap`                 | Your own code. A `Map` or `WeakMap` works with `memo`                                                                                                        |
-| `isExtensionManifest` and `manifestProblems` from `kubb/kit` | Nothing. `kubb add` and the registry check the manifest                                                                                                      |
-| `DiagnosticError` from `@kubb/core`                          | `Diagnostics.Error`, the same class                                                                                                                          |
+| `createRenamer`, `Renamer`, and its types                    | Your own code. Keep a `Set` of the names you used                                                                                                            |
+| `memo.create()`, also with `weak` or `max`                   | `new Map()`, or `new WeakMap()` for `weak: true`. Nothing replaces `max`, so clear the `Map` yourself                                                        |
+| `ctx.memo.get('kubb:sharedSchemas')`                         | Nothing. Kubb no longer keeps the shared schemas there                                                                                                       |
+| `print(a, b)`                                                | `[a, b].join('\n')`                                                                                                                                          |
+| `isExtensionManifest` and `manifestProblems` from `kubb/kit` | The same functions from `@kubb/core`                                                                                                                         |
+| `DiagnosticError` from `@kubb/core`                          | `Diagnostics.Error`, the same class. As a type, `InstanceType<typeof Diagnostics.Error>`                                                                     |
+
+:::
+
+:::accordion-item{label="Values that are undefined, not null"}
+
+v6 uses `undefined` for a value that is not there. TypeScript finds most places, but not a check in JavaScript:
+
+```diff
+- if (ctx.from().options(node) === null) return
++ if (!ctx.from().options(node)) return
+```
+
+| From                                               | Now `undefined`                                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `resolver.default`                                 | The result of `options()`, `banner()`, and `footer()`                            |
+| `ctx.from()`                                       | The result of `options()`, and `import` of a name                                |
+| `ctx.file()`                                       | `banner` and `footer`                                                            |
+| `ctx.options` and the type `ResolvedPluginOptions` | `group`                                                                          |
+| `ast`                                              | The result of `ast.schema.narrow()` and `ast.ref.getName()`                      |
+| A node                                             | `name` of a schema, `baseURL` of the `InputMeta`, and `keysToOmit` of a content  |
+| `kubb/kit`                                         | The result of `childName()`                                                      |
+| `Refs` from `@kubb/schema-json`                    | The result of `resolve()`, `resolveNode()`, `resolveMergedNode()`, and `deref()` |
+
+- Do not pass `null` for a value that is not there to these functions, to `ast.factory`, or to a prop of `File`, `Code`, `Const`, `Function`, and `Type`. Write `value ?? undefined`. A `default: null` on a schema stays `null`.
+- An adapter leaves `document` out of its `parse` result, and does not return `null`.
+- A printer still returns `null` for a schema it does not print.
 
 :::
 
 :::accordion-item{label="Changes in ctx and the AST"}
 
+- In `finalize`, `ctx.adapter` can be `undefined`, since a config can have no adapter.
 - `ctx.printer` can be `undefined`, so check it before you use it.
+- `resolver.default.file()` ignores the `file.baseName` and `file.path` of the resolver, **without an error**. For a file that follows them, call `resolver.file()`.
 - `assertPluginOption`, `assertValidConfig`, `assertTree`, and `snapshotTree` from `kubb/kit` are removed. To refuse an option value, throw a `Diagnostics.Error` with the code `KUBB_INVALID_PLUGIN_OPTIONS`.
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
+- In JSX, `<kubb-file>` no longer takes `id`, and `<kubb-jsx>` is removed. `key` on an element still works, but the types of the component props do not list it.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 
 :::
@@ -492,7 +574,10 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 
 ### Support v5 and v6 {#support-v5-and-v6}
 
-One release can run on both versions. Every replacement works from v5.45, and `finalize` from v5.45.3.
+One release can run on both versions. Every replacement works from v5.45, except:
+
+- `finalize`, from v5.45.3.
+- `Diagnostics.warn()`, `.info()`, `.error()`, and a `Diagnostics.Error` with only a message, from v5.46.0.
 
 1. List `kubb` as a peer dependency, with the same range in `kubb-extension.json`.
 2. Import from `kubb/kit` and `kubb/jsx`, and keep `@kubb/kit` and `@kubb/ast` out of `dependencies`. A plugin that brings its own `@kubb/kit` runs v5 code inside a v6 build.
@@ -512,5 +597,7 @@ One release can run on both versions. Every replacement works from v5.45, and `f
 - `^6.0.0` leaves out the prereleases, so write `^6.0.0-0`. It accepts every v6 prerelease and release.
 - When `setup` returns only `files`, also return `options: {}`. v5 and the first v6 betas need it.
 - With `finalize`, write `^5.45.3 || ^6.0.0-beta.1`. `6.0.0-beta.0` does not have it.
+- With `Diagnostics.warn()` and the others, write `^5.46.0 || ^6.0.0-beta.4`. `6.0.0-beta.3` does not have them.
+- For a value that is [`null` in v5 and `undefined` in v6](#plugin-authors), check `value == null` or `!value`, not `value === null`.
 - Define the plugin with `kubb/kit`, and return `options`, `files`, and `templates` from `setup`. With `@kubb/core` alone, v5 needs `ctx.setOptions`, which v6 removes.
 - Keep the `ast.http.isOperation(node)` check, since a v5 operation can lack a `method`.

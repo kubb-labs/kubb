@@ -194,7 +194,7 @@ Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context
 ```
 
 - In a [resolver](/docs/5.x/reference/kit/resolvers#resolver-overrides) and in a [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context), `this` is not the build, so there it stays.
-- `memo(store, key, fn)` and `memo.create` need no build, so they stay.
+- `memo(store, key, fn)` and `memo.create` need no build, so they stay in v5. v6 removes `memo.create`. Use `new Map()` or `new WeakMap()`.
 - Hooks such as `kubb:plugins:end` get [`ctx`](/docs/5.x/reference/kit/context#hooks) as their last argument. It is the plugin's own context, while `this` and `useKubb()` can be the context of the plugin that causes the event.
 - The setup context has no `getResolver`. Read another plugin's resolver in a template or a later hook, once that plugin is set up.
 - The methods of a resolver and macros get no build. Create them in `setup` when they need its options or `ctx.config`.

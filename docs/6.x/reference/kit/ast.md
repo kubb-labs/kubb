@@ -139,7 +139,7 @@ type Macro = {
 | Helper                          | Returns                                                                       |
 | ------------------------------- | ----------------------------------------------------------------------------- |
 | `ast.schema.types`              | Every schema `type`, such as `'string'`                                       |
-| `ast.schema.narrow`             | The schema typed as a given `type`, or `null`                                 |
+| `ast.schema.narrow`             | The schema typed as a given `type`, or `undefined`                            |
 | `ast.schema.find`               | The first matching schema                                                     |
 | `ast.schema.is`                 | Whether a schema is of a kind, such as `binary`                               |
 | `ast.schema.applyOptionality`   | Marks the schema `optional` if not required, `nullish` if also nullable       |
