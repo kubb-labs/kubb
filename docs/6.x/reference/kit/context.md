@@ -26,14 +26,13 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 
 After `setup`, a plugin has one context per build, the `TemplateContext`, with these members:
 
-| About       | Members                                                       |
-| ----------- | ------------------------------------------------------------- |
-| Build       | `config`, `root`, `adapter`, `signal`, `memo`                 |
-| Input       | `meta`, `schemas`, `operations`                               |
-| Plugins     | `plugin`, `getPlugin`, `requirePlugin`, `getResolver`, `from` |
-| Own plugin  | `resolver`, `options`, `printer`                              |
-| Files       | `getFile`, `file`                                             |
-| Diagnostics | `warn`                                                        |
+| About      | Members                                                       |
+| ---------- | ------------------------------------------------------------- |
+| Build      | `config`, `root`, `adapter`, `signal`, `memo`                 |
+| Input      | `meta`, `schemas`, `operations`                               |
+| Plugins    | `plugin`, `getPlugin`, `requirePlugin`, `getResolver`, `from` |
+| Own plugin | `resolver`, `options`, `printer`                              |
+| Files      | `getFile`, `file`                                             |
 
 - In `render`, `options` has the `override` rules of the node applied. An `Operations` template and `finalize` get the plugin's options before those rules.
 - `finalize` gets the `FinalizeContext`. It is the `TemplateContext` with an `adapter` that can be `undefined`.

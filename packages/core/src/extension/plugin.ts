@@ -1,7 +1,6 @@
 import type { LiteralUnion, PossiblePromise } from '@internals/utils'
 import type { FileNode, HttpMethod, InputMeta, Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import type { Memo } from '../run/memo.ts'
 import type { Config } from '../config/config.ts'
@@ -278,15 +277,6 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   getFile: (path: string) => FileNode | undefined
   /** The current plugin instance, with its resolved options. */
   plugin: NormalizedPlugin<TOptions>
-  /**
-   * Report a warning. Collected as a `warning` diagnostic attributed to the current
-   * plugin. It surfaces in the run summary but does not fail the generation. Pass `options` to set
-   * the `code`, the `help` text, or the source `location`. Throw to fail the generation.
-   *
-   * @example
-   * `ctx.warn('Enum has no values', { help: 'Add values to the enum.', location: { kind: 'schema', pointer: '#/components/schemas/Status' } })`
-   */
-  warn: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
   /**
    * The configured adapter. It is `undefined` only in the `finalize` of a config without one, where `finalize` types it so. The walk only runs with an adapter.
    */

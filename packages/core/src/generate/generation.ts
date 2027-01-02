@@ -520,11 +520,6 @@ export function createTemplateContext(generation: Generation, plugin: Normalized
         // `undefined` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
         return generation.adapter as Adapter
       },
-      warn(message, options) {
-        // Collect into the active generation only. `generate` sends each collected diagnostic once after the generation, so an
-        // event here would show it twice.
-        Diagnostics.report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options, plugin: plugin.name })
-      },
     },
   })
 }

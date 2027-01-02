@@ -421,7 +421,10 @@ describe('template walk', () => {
 
       expect(diagnostics).toContainEqual(
         expect.objectContaining({
+          code: 'KUBB_PLUGIN_WARNING',
           severity: 'warning',
+          plugin: 'plugin-label',
+          help: expect.stringContaining('Return JSX'),
           message: expect.stringContaining('"plugin-label Schema template" returned a value that is not JSX or a file'),
         }),
       )

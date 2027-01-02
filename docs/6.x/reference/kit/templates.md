@@ -80,15 +80,14 @@ export const zodSchema = defineTemplate({
 
 Next to [`ctx.file`](#file), [`ctx.from`](#from), and [`ctx.memo`](#memo), the context has these helpers:
 
-| Helper                | Signature                                                  | Does                                                             |
-| --------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------- |
-| `ctx.getFile()`       | `(path: string) => FileNode \| undefined`                  | Returns the file at `path` as the build holds it now             |
-| `ctx.getPlugin()`     | `(name: string) => Plugin \| undefined`                    | Returns a plugin by name                                         |
-| `ctx.requirePlugin()` | `(name: string) => Plugin`                                 | Does the same, and throws if it is missing                       |
-| `ctx.getResolver()`   | `(name: string) => Resolver`                               | Returns another plugin's resolver                                |
-| `ctx.warn()`          | `(message, options?: { code?, help?, location? }) => void` | Reports a warning for this plugin, which does not fail the build |
+| Helper                | Signature                                 | Does                                                 |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------- |
+| `ctx.getFile()`       | `(path: string) => FileNode \| undefined` | Returns the file at `path` as the build holds it now |
+| `ctx.getPlugin()`     | `(name: string) => Plugin \| undefined`   | Returns a plugin by name                             |
+| `ctx.requirePlugin()` | `(name: string) => Plugin`                | Does the same, and throws if it is missing           |
+| `ctx.getResolver()`   | `(name: string) => Resolver`              | Returns another plugin's resolver                    |
 
-To report a note or an error, call [`Diagnostics.info` or `Diagnostics.error`](/docs/6.x/reference/kit/engine#diagnostics). The plugin continues after both, and an error fails the build at the end. To stop the plugin right away, throw a `Diagnostics.Error`.
+To report a warning, a note, or an error, call [`Diagnostics.warn`, `Diagnostics.info`, or `Diagnostics.error`](/docs/6.x/reference/kit/engine#diagnostics). The plugin continues after each, and only an error fails the build at the end. To stop the plugin right away, throw a `Diagnostics.Error`.
 
 ## `ctx.file` {#file}
 
