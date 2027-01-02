@@ -194,10 +194,11 @@ export class FileManager {
   }
 
   /**
-   * Puts each file in place of what its `path` holds. The path keeps its position in `files`.
+   * Puts each file in place of what its `path` holds. The path keeps its position in `files`. The files come from `createFile`,
+   * so they are not normalized again.
    */
   replace(...files: ReadonlyArray<FileNode>): void {
-    for (const file of files) this.#entries.set(file.path, [file])
+    for (const file of files) this.#entries.set(file.path, file)
     if (files.length > 0) this.#sorted = undefined
   }
 
